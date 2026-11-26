@@ -187,6 +187,40 @@ const T = {
     const r = await pg.evaluate(async () => { const p = blank('tel'); p.ent = { nom: 'T', siren: '123456789' }; S.P.set(p.id, p); await enrichMore(p, true); return p.ent.metier });
     ok(r === 'Conseil en organisation, recrutement et formation des cadres dirigeants', 'activité réelle déclarée récupérée : ' + r); await ctx.close();
   },
+  async 'Suppression de comptes (admin)'(b) {
+    const { pg, ctx, errs } = await page(b, 'pc.html');
+    const r = await pg.evaluate(async () => {
+      USER = { id: 'u-owner', email: 'chef@x.fr' }; window.__rpc = [];
+      SB = { rpc: async (fn, args) => { __rpc.push([fn, args]); return { error: null, data: 0 } }, from: () => ({}) };
+      S.team = [{ id: 'u-owner', email: 'chef@x.fr' }, { id: 'u-adm', email: 'adm@x.fr' }, { id: 'u-com', email: 'com@x.fr' }, { id: 'u-com2', email: 'com2@x.fr' }];
+      S.admins = [{ user_id: 'u-owner', role: 'owner' }, { user_id: 'u-adm', role: 'admin' }];
+      const mk = (o, n) => { const p = blank('tel'); p.ent = { nom: n }; p._owner = o; S.P.set(p.id, p); return p };
+      const a1 = mk('u-com', 'A'), a2 = mk('u-com', 'B'), b1 = mk('u-com2', 'C');
+      const out = {};
+      S.role = 'admin'; out.adminRules = [canDelAcct('u-owner'), canDelAcct('u-adm'), canDelAcct('u-com'), canDelAcct('u-owner')];
+      S.role = 'owner'; out.ownerRules = [canDelAcct('u-owner'), canDelAcct('u-adm'), canDelAcct('u-com')];
+      S.view = 'team'; render(); out.btns = document.querySelectorAll('#team [data-act="acctdel"]').length;
+      document.querySelector('#team [data-act="acctdel"][data-v="u-com"]').click();
+      out.modal = !!document.querySelector('.modal [data-act="acctdel2"]'); out.view = S.view;
+      document.querySelector('[data-act="acctdel2"]').click(); await new Promise(r => setTimeout(r, 50));
+      out.rpc1 = JSON.stringify(__rpc[0]); out.kept = [a1, a2].every(p => S.P.get(p.id)?._owner === 'u-owner'); out.teamLeft = S.team.map(m => m.id).join(',');
+      document.querySelector('#team [data-act="acctdel"][data-v="u-com2"]').click();
+      document.querySelector('[data-act="acctkeep"][data-v="0"]').click(); document.querySelector('[data-act="acctdel2"]').click(); await new Promise(r => setTimeout(r, 50));
+      out.rpc2 = JSON.stringify(__rpc[1]); out.gone = !S.P.has(b1.id); out.modalClosed = !document.querySelector('.modal');
+      SB.rpc = async () => ({ error: { message: 'Could not find the function public.admin_delete_user in the schema cache' } });
+      document.querySelector('#team [data-act="acctdel"][data-v="u-adm"]').click(); document.querySelector('[data-act="acctdel2"]').click(); await new Promise(r => setTimeout(r, 50));
+      out.err = document.querySelector('.modal .warnbox')?.textContent || ''; out.admStill = S.team.some(m => m.id === 'u-adm');
+      return out });
+    ok(JSON.stringify(r.adminRules) === '[false,false,true,false]', `admin : supprime seulement les commerciaux (${r.adminRules})`);
+    ok(JSON.stringify(r.ownerRules) === '[false,true,true]', `admin principal : supprime admins et commerciaux, jamais lui-même (${r.ownerRules})`);
+    ok(r.btns === 3, `3 boutons Supprimer dans le tableau Équipe (${r.btns})`);
+    ok(r.modal && r.view === 'team', 'le clic ouvre la confirmation sans ouvrir les fiches');
+    ok(r.rpc1 === '["admin_delete_user",{"cible":"u-com","garder_fiches":true}]', `appel serveur avec récupération des fiches (${r.rpc1})`);
+    ok(r.kept && r.teamLeft === 'u-owner,u-adm,u-com2', 'fiches récupérées, compte retiré de l’équipe');
+    ok(r.rpc2 === '["admin_delete_user",{"cible":"u-com2","garder_fiches":false}]' && r.gone && r.modalClosed, 'option « les supprimer aussi » respectée');
+    ok(/supabase-suppression-comptes\.sql/.test(r.err) && r.admStill, 'message clair si la fonction SQL n’est pas installée');
+    ok(!errs.length, `aucune erreur JS (${errs.join(' | ') || 'ok'})`); await ctx.close();
+  },
   async 'Fluidité (400 fiches)'(b) {
     const { pg, ctx } = await page(b, 'pc.html');
     const r = await pg.evaluate(() => { for (let i = 0; i < 400; i++) { const p = blank('tel'); p.ent = { nom: 'Societe ' + i, tel: '01' + String(47000000 + i).padStart(8, '0') }; p.manual = i % 2; S.P.set(p.id, p) }

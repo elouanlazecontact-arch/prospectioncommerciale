@@ -204,6 +204,8 @@ function loadLocal(){S.P.clear();for(const p of lsGet(LK()+'-data',[]))if(p&&p.i
 /* ---------- Rôles : admin = accès aux fiches de toute l'équipe ---------- */
 const isAdmin=()=>S.role==='admin'||S.role==='owner';
 const ownerOf=p=>p?._owner||USER?.id;
+/* Suppression de compte : admin → commerciaux ; admin principal → aussi les admins ; jamais soi-même ni l'admin principal */
+function canDelAcct(id){if(!isAdmin()||!id||id===USER?.id)return false;const a=(S.admins||[]).find(x=>x.user_id===id);if(a?.role==='owner')return false;if(a&&S.role!=='owner')return false;return true}
 /* ---------- Espaces de travail (ex. Data Links / Becloud) : séparation complète des fiches ---------- */
 const WS_COLORS=['#0B6B6A','#2F6FD6','#8A4FD0','#C2412D','#B7791F','#1F8A4C','#C2185B'];
 function wsList(){const L=S.settings?.ws;return Array.isArray(L)&&L.length?L:[{id:'main',name:'Data Links',c:''}]}
@@ -410,7 +412,8 @@ function teamHtml(){const d=new Date();const mo=`${d.getFullYear()}-${pad(d.getM
   const rows=(S.team||[]).map(m=>{const ps=all.filter(p=>(p._owner||USER.id)===m.id);const rdv=ps.filter(p=>String(p.rdvPrisLe||'').startsWith(mo)).length;const adm=(S.admins||[]).find(a=>a.user_id===m.id);
     return `<div class="tm"><b title="${esc(m.email)}">${esc(m.nom||m.email)}</b>${adm?`<span class="tag-adm">${adm.role==='owner'?'Admin principal':'Admin'}</span>`:''}<span>${ps.length} fiches · ${rdv} RDV ce mois</span>
       <button class="btn btn-q btn-s" data-act="whoset" data-v="${m.id===USER.id?'me':m.id}">Voir</button>
-      ${S.role==='owner'&&m.id!==USER.id&&adm?.role!=='owner'?`<button class="btn btn-g btn-s" data-act="admtoggle" data-v="${m.id}">${adm?'Retirer admin':'Rendre admin'}</button>`:''}</div>`}).join('');
+      ${S.role==='owner'&&m.id!==USER.id&&adm?.role!=='owner'?`<button class="btn btn-g btn-s" data-act="admtoggle" data-v="${m.id}">${adm?'Retirer admin':'Rendre admin'}</button>`:''}
+      ${canDelAcct(m.id)?`<button class="btn btn-q btn-s acct-del" data-act="acctdel" data-v="${m.id}" title="Supprimer ce compte">Supprimer</button>`:''}</div>`}).join('');
   return `<div class="f"><span class="lab">Équipe (accès admin)</span><div class="team">${rows||'<span class="cr-sub">Tes collègues apparaissent ici dès leur première connexion.</span>'}</div></div>`}
 function renderWho(){for(const nav of $$('nav')){let b=nav.querySelector('[data-v="team"]');if(isAdmin()&&!b){const ag=nav.querySelector('[data-v="agenda"]');if(ag){b=ag.cloneNode(true);b.dataset.v='team';const svg=b.querySelector('svg');b.innerHTML=(svg?'<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 16c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5M12 12.2c2.5-.4 4.6.8 5.2 3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>':'')+'Équipe';ag.after(b)}}else if(!isAdmin()&&b)b.remove()}
   const w=$('#who-wrap');if(!w)return;if(!isAdmin()){w.innerHTML='';return}
@@ -461,12 +464,12 @@ function renderTeam(){const el=$('#team');if(!el)return;if(!isAdmin()){el.innerH
   el.innerHTML=`<div class="team-h"><div><h1>Équipe</h1><p>${members.length} collaborateur${members.length>1?'s':''} · statistiques ${per==='jour'?'du jour':per==='semaine'?'des 7 derniers jours':'du mois'}</p><button class="btn btn-g btn-s" data-act="expteam">📤 Exporter les sessions (choisir comptes et période)</button></div>
     <div class="chips">${[['jour','Aujourd’hui'],['semaine','7 jours'],['mois','Mois']].map(([k,l])=>`<button class="chip" data-act="teamper" data-v="${k}" aria-pressed="${per===k}">${l}</button>`).join('')}<button class="btn btn-g btn-s" data-act="teamrefresh">Actualiser</button></div></div>
    <div class="team-kpi"><div><b>${tot.calls||0}</b><span>appels</span></div><div><b>${tot.reach||0}</b><span>décrochés</span></div><div><b>${tot.rdv||0}</b><span>RDV pris</span></div><div><b>${tot.calls?Math.round((tot.rdv||0)/tot.calls*100)+' %':'—'}</b><span>appels → RDV</span></div><div><b>${tot.late||0}</b><span>rappels en retard</span></div></div>
-   <div class="team-tbl"><table><thead><tr><th>Collaborateur</th><th>Appels</th><th>Décrochés</th><th>Visites</th><th>RDV pris</th><th>Appels → RDV</th><th>RDV ce mois / objectif</th><th>Chauds</th><th>Devis · signés</th><th>À faire</th><th>Fiches</th><th>Activité</th></tr></thead><tbody>
+   <div class="team-tbl"><table><thead><tr><th>Collaborateur</th><th>Appels</th><th>Décrochés</th><th>Visites</th><th>RDV pris</th><th>Appels → RDV</th><th>RDV ce mois / objectif</th><th>Chauds</th><th>Devis · signés</th><th>À faire</th><th>Fiches</th><th>Activité</th><th><span class="sr">Compte</span></th></tr></thead><tbody>
    ${rows.map(({m,s})=>{const mo=memberStats(m.id,'mois').rdv;const pct=Math.min(100,Math.round(mo/obj*100));const a=adm(m.id);
      return `<tr class="trow" data-act="whoset" data-v="${m.id===USER?.id?'me':m.id}" title="Voir ses fiches"><td><b>${esc(m.nom||m.email.split('@')[0])}${m.id===USER?.id?' (moi)':''}</b><small>${esc(m.email)}${a?` · ${a.role==='owner'?'admin principal':'admin'}`:''}</small></td>
       <td><div class="tbar"><i style="width:${Math.round(s.calls/max*100)}%"></i><span>${s.calls}</span></div></td><td>${s.reach}</td><td>${s.visits}</td><td><b class="big">${s.rdv}</b></td><td>${s.conv==null?'—':s.conv+' %'}</td>
       <td><div class="tbar obj"><i style="width:${pct}%"></i><span>${mo} / ${obj}</span></div></td><td>${s.chauds}</td><td>${s.devis} · ${s.signes}</td>
-      <td>${s.late?`<span class="late">${s.late} en retard</span>`:''}${s.due?`<span class="due-t">${s.due} aujourd’hui</span>`:''}${!s.late&&!s.due?'—':''}</td><td>${s.fiches}${s.created?`<small>+${s.created}</small>`:''}</td><td>${sinceTxt(s.lastAct)}</td></tr>`}).join('')}
+      <td>${s.late?`<span class="late">${s.late} en retard</span>`:''}${s.due?`<span class="due-t">${s.due} aujourd’hui</span>`:''}${!s.late&&!s.due?'—':''}</td><td>${s.fiches}${s.created?`<small>+${s.created}</small>`:''}</td><td>${sinceTxt(s.lastAct)}</td><td>${canDelAcct(m.id)?`<button class="btn btn-q btn-s acct-del" data-act="acctdel" data-v="${m.id}" title="Supprimer ce compte" aria-label="Supprimer le compte de ${esc(m.nom||m.email)}">Supprimer</button>`:''}</td></tr>`}).join('')}
    </tbody></table></div>
    ${members.length<2?`<p class="hint">Tes collègues apparaîtront ici dès qu’ils auront créé leur compte Radar et se seront connectés une fois. Envoie-leur l’adresse de l’appli.</p>`:''}
    <p class="hint">Clique sur un collaborateur pour ouvrir ses fiches. « Décrochés » = appels hors répondeur, barrage et faux numéro. « Appels → RDV » = RDV pris ÷ appels sur la période.</p>`}
@@ -772,7 +775,7 @@ function renderNotesOnly(){const p=cur();
   else renderLayer()}
 function renderLayer(){const L=$('#layer');
   if(S.mode==='terrain'&&S.sheet&&cur()){const keep=$('#note-in')?.value;L.innerHTML=`<div class="sheet-bg" data-act="sheetx"></div><div class="sheet" role="dialog" aria-label="Notes et issue"><div class="grab"></div>${notesHtml(cur())}</div>`;if(keep!=null)$('#note-in').value=keep}
-  else if(S.fimpOpen)L.innerHTML=fimpHtml();else if(S.importing)L.innerHTML=importHtml();else if(S.help)L.innerHTML=helpHtml();else if(S.wsMenu)L.innerHTML=wsHtml();else if(S.msHelp)L.innerHTML=msHelpHtml();else if(S.gkHelp)L.innerHTML=gkHelpHtml();else if(S.menu)L.innerHTML=menuHtml();else if(S.exp)L.innerHTML=expHtml();else if(S.mail)L.innerHTML=mailHtml();else if(S.dupUi)L.innerHTML=dupHtml();else L.innerHTML=''}
+  else if(S.delAcct)L.innerHTML=acctDelHtml();else if(S.fimpOpen)L.innerHTML=fimpHtml();else if(S.importing)L.innerHTML=importHtml();else if(S.help)L.innerHTML=helpHtml();else if(S.wsMenu)L.innerHTML=wsHtml();else if(S.msHelp)L.innerHTML=msHelpHtml();else if(S.gkHelp)L.innerHTML=gkHelpHtml();else if(S.menu)L.innerHTML=menuHtml();else if(S.exp)L.innerHTML=expHtml();else if(S.mail)L.innerHTML=mailHtml();else if(S.dupUi)L.innerHTML=dupHtml();else L.innerHTML=''}
 function applyWs(){const w=curWs();const r=document.documentElement;
   if(w.c){r.style.setProperty('--accent',w.c);r.style.setProperty('--accent-2',w.c);r.style.setProperty('--accent-soft',`color-mix(in srgb, ${w.c} 16%, var(--surface, #fff))`)}else['--accent','--accent-2','--accent-soft'].forEach(k=>r.style.removeProperty(k));
   const sm=$('.brand small');if(sm)sm.innerHTML=`<button class="ws-btn" data-act="wsmenu" title="Changer d’espace de travail">${esc(w.name)} <span aria-hidden="true">▾</span></button>`;
@@ -813,6 +816,16 @@ function gkHelpHtml(){return `<div class="modal" data-act="gkhx"><div class="gk"
  <label for="gk-in">Colle ta clé ici</label><input class="in mono" id="gk-in" placeholder="AIza…" value="${esc(S.settings.gKey||'')}" autocomplete="off">
  <div class="ident-row"><button class="btn btn-p" data-act="gksave">Enregistrer et tester</button><button class="btn btn-g" data-act="gkhx">Fermer</button><span id="gk-r" class="fsub" style="margin:0"></span></div>
  <p class="fsub">La clé est enregistrée dans ton compte Radar (pas besoin de la recoller sur le téléphone).</p></div></div>`}
+function acctDelHtml(){const d=S.delAcct;const m=(S.team||[]).find(x=>x.id===d.id)||{email:'ce compte'};const nm=m.nom||m.email;
+  const n=[...S.P.values()].filter(p=>p._owner===d.id).length;const a=(S.admins||[]).find(x=>x.user_id===d.id);
+  return `<div class="modal" data-act="acctdelx"><div role="dialog" aria-label="Supprimer un compte"><h2>Supprimer le compte de ${esc(nm)} ?</h2>
+   <p style="margin:0;color:var(--ink-2)"><b>${esc(m.email||'')}</b>${a?' · admin':''} · ${n} fiche${n>1?'s':''}. La personne ne pourra plus se connecter. Cette action est définitive.</p>
+   <div class="f"><span class="lab">Ses fiches</span><div class="chips">
+    <button class="chip" data-act="acctkeep" data-v="1" aria-pressed="${d.keep}">Les récupérer dans mes fiches</button>
+    <button class="chip" data-act="acctkeep" data-v="0" aria-pressed="${!d.keep}">Les supprimer aussi</button></div></div>
+   ${d.err?`<div class="warnbox"><b>Échec</b><span>${esc(d.err)}</span></div>`:''}
+   <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn btn-g" data-act="acctdelx">Annuler</button>
+    <button class="btn" style="background:var(--bad);color:#fff" data-act="acctdel2" ${d.busy?'disabled':''}>${d.busy?'Suppression…':'Supprimer définitivement'}</button></div></div></div>`}
 function helpHtml(){return `<div class="modal" data-act="closem"><div><h2>Raccourcis clavier</h2><div class="keys">
  <kbd>N</kbd><span>Nouveau prospect</span><kbd>/</kbd><span>Rechercher</span><kbd>J</kbd> <kbd>K</kbd><span>Prospect suivant / précédent (ou suivant en session d'appels)</span>
  <kbd>Ctrl Entrée</kbd><span>Analyser la note (ou l'identification)</span><kbd>Alt 1…8</kbd><span>Issue d'appel rapide</span><kbd>Alt ⇧ 1…8</kbd><span>Changer d'onglet</span><kbd>Échap</kbd><span>Sortir du champ</span></div>
@@ -1021,6 +1034,17 @@ const ACT={
   const {error}=adm?await SB.from('admins').delete().eq('user_id',id):await SB.from('admins').insert({user_id:id,role:'admin'});
   if(error){toast('Impossible : '+error.message);b.disabled=false;return}
   const {data}=await SB.from('admins').select('user_id,role');S.admins=data||[];toast(adm?'Droits admin retirés':'Droits admin donnés');renderLayer()},
+ acctdel:(b,e)=>{e?.stopPropagation();if(!canDelAcct(b.dataset.v))return;S.menu=false;S.delAcct={id:b.dataset.v,keep:true};renderLayer()},
+ acctkeep:b=>{S.delAcct.keep=b.dataset.v==='1';renderLayer()},
+ acctdelx:(b,e)=>{if(e&&e.target!==b)return;if(S.delAcct?.busy)return;S.delAcct=null;renderLayer()},
+ acctdel2:async()=>{const d=S.delAcct;if(!d||d.busy||!SB)return;if(!navigator.onLine){d.err='Pas de réseau : réessaie une fois connecté.';renderLayer();return}
+  d.busy=true;d.err='';renderLayer();
+  const {error}=await SB.rpc('admin_delete_user',{cible:d.id,garder_fiches:d.keep});
+  if(error){d.busy=false;d.err=/admin_delete_user|function|schema cache/i.test(error.message)?'La fonction de suppression n’est pas installée dans Supabase : exécute le fichier supabase-suppression-comptes.sql (SQL Editor → Run).':error.message;renderLayer();return}
+  const m=(S.team||[]).find(x=>x.id===d.id);let n=0;
+  for(const p of [...S.P.values()])if(p._owner===d.id){n++;if(d.keep){p._owner=USER.id}else S.P.delete(p.id)}
+  S.team=(S.team||[]).filter(x=>x.id!==d.id);S.admins=(S.admins||[]).filter(x=>x.user_id!==d.id);if(S.who===d.id){S.who='me';lsSet(LK()+'-who','me')}
+  saveLocal();S.delAcct=null;render();toast(`Compte ${m?.email||''} supprimé${n?` · ${n} fiche${n>1?'s':''} ${d.keep?'récupérée'+(n>1?'s':''):'supprimée'+(n>1?'s':'')}`:''}`)},
  calx:()=>{S.calMsg=null;renderNotesOnly()},
  cal:b=>{const p=S.P.get(b.dataset.id);const a=p?.actions?.find(x=>x.id===b.dataset.a);if(a)addToCal(p,a,b.dataset.v)},
  closem:(b,e)=>{if(e.target!==b&&!b.matches('button'))return;const tk=$('#tt-key');if(tk&&S.menu&&tk.value.trim()!==(S.settings.tomtomKey||'')){S.settings.tomtomKey=tk.value.trim();saveSettings()}for(const [id,k] of [['g-key','gKey'],['here-key','hereKey']]){const el=$('#'+id);if(el&&S.menu&&el.value.trim()!==(S.settings[k]||'')){S.settings[k]=el.value.trim();saveSettings()}}const ca=$('#cal-auto');if(ca&&S.menu&&ca.checked!==(S.settings.calAuto!==false)){S.settings.calAuto=ca.checked;saveSettings()}const cr2=$('#cal-rappel');if(cr2&&S.menu&&cr2.checked!==(S.settings.calRappel!==false)){S.settings.calRappel=cr2.checked;saveSettings()}const o=$('#obj');if(o&&S.menu){const n=parseInt(o.value);if(n>0&&n!==S.settings.objectif){S.settings.objectif=n;saveSettings();if(S.view==='today')renderToday()}}if(S.menu&&$('#wh-0a')){const h=[0,1].map(i=>[$('#wh-'+i+'a')?.value,$('#wh-'+i+'b')?.value]).filter(x=>x[0]&&x[1]&&hm(x[0])<hm(x[1]));if(h.length&&JSON.stringify(h)!==JSON.stringify(workHours())){S.settings.hours=h;saveSettings()}}
