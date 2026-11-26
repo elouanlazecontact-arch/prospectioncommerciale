@@ -65,6 +65,8 @@ Envoie l'adresse `https://TON-PSEUDO.github.io/radar/` à chaque commercial. La 
 
 **Supprimer un compte** (commercial parti, compte en double) : exécute une fois le fichier `supabase-suppression-comptes.sql` dans Supabase (SQL Editor → coller → Run). Ensuite, dans l'onglet **Équipe**, le bouton « Supprimer » apparaît sur chaque ligne. Tu choisis de récupérer ses fiches ou de les supprimer avec le compte. Un admin peut supprimer les commerciaux ; seul l'admin principal peut supprimer un autre admin ; personne ne peut supprimer l'admin principal.
 
+**Changer d'admin principal** : exécute une fois le fichier `supabase-changer-admin-principal.sql` dans Supabase. Ensuite, dans l'onglet **Équipe**, l'admin principal voit « Nommer admin principal » sur chaque compte. Le nouveau devient admin principal, l'ancien reste admin. Il n'y a toujours qu'un seul admin principal.
+
 Quand toute l'équipe est inscrite, tu peux fermer les inscriptions : **Authentication → Sign In / Providers**, décoche « Allow new users to sign up ».
 
 ---
@@ -92,4 +94,5 @@ Quand toute l'équipe est inscrite, tu peux fermer les inscriptions : **Authenti
 | `config.js` | Tes 2 clés Supabase |
 | `supabase.sql` | Création de la base (à exécuter une fois) |
 | `supabase-suppression-comptes.sql` | Suppression de comptes par un admin (à exécuter une fois) |
+| `supabase-changer-admin-principal.sql` | Passer le rôle d'admin principal à un autre compte (à exécuter une fois) |
 | `sw.js`, `*.webmanifest`, `` | Installation et fonctionnement hors ligne |

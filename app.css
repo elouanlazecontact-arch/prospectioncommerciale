@@ -812,3 +812,5 @@ button.dk-t:hover{border-color:var(--accent);box-shadow:var(--shadow);transform:
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .acct-del{color:var(--bad)}
 .acct-del:hover{background:var(--hot-soft);color:var(--bad)}
+.acct-cell{white-space:nowrap}
+.acct-cell .btn+.btn{margin-left:4px}

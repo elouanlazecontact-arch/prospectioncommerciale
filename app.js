@@ -205,6 +205,7 @@ function loadLocal(){S.P.clear();for(const p of lsGet(LK()+'-data',[]))if(p&&p.i
 const isAdmin=()=>S.role==='admin'||S.role==='owner';
 const ownerOf=p=>p?._owner||USER?.id;
 /* Suppression de compte : admin → commerciaux ; admin principal → aussi les admins ; jamais soi-même ni l'admin principal */
+function canOwnAcct(id){return S.role==='owner'&&!!id&&id!==USER?.id}
 function canDelAcct(id){if(!isAdmin()||!id||id===USER?.id)return false;const a=(S.admins||[]).find(x=>x.user_id===id);if(a?.role==='owner')return false;if(a&&S.role!=='owner')return false;return true}
 /* ---------- Espaces de travail (ex. Data Links / Becloud) : séparation complète des fiches ---------- */
 const WS_COLORS=['#0B6B6A','#2F6FD6','#8A4FD0','#C2412D','#B7791F','#1F8A4C','#C2185B'];
@@ -413,7 +414,7 @@ function teamHtml(){const d=new Date();const mo=`${d.getFullYear()}-${pad(d.getM
     return `<div class="tm"><b title="${esc(m.email)}">${esc(m.nom||m.email)}</b>${adm?`<span class="tag-adm">${adm.role==='owner'?'Admin principal':'Admin'}</span>`:''}<span>${ps.length} fiches · ${rdv} RDV ce mois</span>
       <button class="btn btn-q btn-s" data-act="whoset" data-v="${m.id===USER.id?'me':m.id}">Voir</button>
       ${S.role==='owner'&&m.id!==USER.id&&adm?.role!=='owner'?`<button class="btn btn-g btn-s" data-act="admtoggle" data-v="${m.id}">${adm?'Retirer admin':'Rendre admin'}</button>`:''}
-      ${canDelAcct(m.id)?`<button class="btn btn-q btn-s acct-del" data-act="acctdel" data-v="${m.id}" title="Supprimer ce compte">Supprimer</button>`:''}</div>`}).join('');
+      ${canOwnAcct(m.id)?`<button class="btn btn-q btn-s" data-act="ownset" data-v="${m.id}" title="Faire de ce compte l’admin principal">Nommer admin principal</button>`:''}${canDelAcct(m.id)?`<button class="btn btn-q btn-s acct-del" data-act="acctdel" data-v="${m.id}" title="Supprimer ce compte">Supprimer</button>`:''}</div>`}).join('');
   return `<div class="f"><span class="lab">Équipe (accès admin)</span><div class="team">${rows||'<span class="cr-sub">Tes collègues apparaissent ici dès leur première connexion.</span>'}</div></div>`}
 function renderWho(){for(const nav of $$('nav')){let b=nav.querySelector('[data-v="team"]');if(isAdmin()&&!b){const ag=nav.querySelector('[data-v="agenda"]');if(ag){b=ag.cloneNode(true);b.dataset.v='team';const svg=b.querySelector('svg');b.innerHTML=(svg?'<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 16c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5M12 12.2c2.5-.4 4.6.8 5.2 3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>':'')+'Équipe';ag.after(b)}}else if(!isAdmin()&&b)b.remove()}
   const w=$('#who-wrap');if(!w)return;if(!isAdmin()){w.innerHTML='';return}
@@ -469,7 +470,7 @@ function renderTeam(){const el=$('#team');if(!el)return;if(!isAdmin()){el.innerH
      return `<tr class="trow" data-act="whoset" data-v="${m.id===USER?.id?'me':m.id}" title="Voir ses fiches"><td><b>${esc(m.nom||m.email.split('@')[0])}${m.id===USER?.id?' (moi)':''}</b><small>${esc(m.email)}${a?` · ${a.role==='owner'?'admin principal':'admin'}`:''}</small></td>
       <td><div class="tbar"><i style="width:${Math.round(s.calls/max*100)}%"></i><span>${s.calls}</span></div></td><td>${s.reach}</td><td>${s.visits}</td><td><b class="big">${s.rdv}</b></td><td>${s.conv==null?'—':s.conv+' %'}</td>
       <td><div class="tbar obj"><i style="width:${pct}%"></i><span>${mo} / ${obj}</span></div></td><td>${s.chauds}</td><td>${s.devis} · ${s.signes}</td>
-      <td>${s.late?`<span class="late">${s.late} en retard</span>`:''}${s.due?`<span class="due-t">${s.due} aujourd’hui</span>`:''}${!s.late&&!s.due?'—':''}</td><td>${s.fiches}${s.created?`<small>+${s.created}</small>`:''}</td><td>${sinceTxt(s.lastAct)}</td><td>${canDelAcct(m.id)?`<button class="btn btn-q btn-s acct-del" data-act="acctdel" data-v="${m.id}" title="Supprimer ce compte" aria-label="Supprimer le compte de ${esc(m.nom||m.email)}">Supprimer</button>`:''}</td></tr>`}).join('')}
+      <td>${s.late?`<span class="late">${s.late} en retard</span>`:''}${s.due?`<span class="due-t">${s.due} aujourd’hui</span>`:''}${!s.late&&!s.due?'—':''}</td><td>${s.fiches}${s.created?`<small>+${s.created}</small>`:''}</td><td>${sinceTxt(s.lastAct)}</td><td class="acct-cell">${canOwnAcct(m.id)?`<button class="btn btn-q btn-s" data-act="ownset" data-v="${m.id}" title="Faire de ce compte l’admin principal" aria-label="Nommer ${esc(m.nom||m.email)} admin principal">Nommer admin principal</button>`:''}${canDelAcct(m.id)?`<button class="btn btn-q btn-s acct-del" data-act="acctdel" data-v="${m.id}" title="Supprimer ce compte" aria-label="Supprimer le compte de ${esc(m.nom||m.email)}">Supprimer</button>`:''}</td></tr>`}).join('')}
    </tbody></table></div>
    ${members.length<2?`<p class="hint">Tes collègues apparaîtront ici dès qu’ils auront créé leur compte Radar et se seront connectés une fois. Envoie-leur l’adresse de l’appli.</p>`:''}
    <p class="hint">Clique sur un collaborateur pour ouvrir ses fiches. « Décrochés » = appels hors répondeur, barrage et faux numéro. « Appels → RDV » = RDV pris ÷ appels sur la période.</p>`}
@@ -775,7 +776,7 @@ function renderNotesOnly(){const p=cur();
   else renderLayer()}
 function renderLayer(){const L=$('#layer');
   if(S.mode==='terrain'&&S.sheet&&cur()){const keep=$('#note-in')?.value;L.innerHTML=`<div class="sheet-bg" data-act="sheetx"></div><div class="sheet" role="dialog" aria-label="Notes et issue"><div class="grab"></div>${notesHtml(cur())}</div>`;if(keep!=null)$('#note-in').value=keep}
-  else if(S.delAcct)L.innerHTML=acctDelHtml();else if(S.fimpOpen)L.innerHTML=fimpHtml();else if(S.importing)L.innerHTML=importHtml();else if(S.help)L.innerHTML=helpHtml();else if(S.wsMenu)L.innerHTML=wsHtml();else if(S.msHelp)L.innerHTML=msHelpHtml();else if(S.gkHelp)L.innerHTML=gkHelpHtml();else if(S.menu)L.innerHTML=menuHtml();else if(S.exp)L.innerHTML=expHtml();else if(S.mail)L.innerHTML=mailHtml();else if(S.dupUi)L.innerHTML=dupHtml();else L.innerHTML=''}
+  else if(S.delAcct)L.innerHTML=acctDelHtml();else if(S.ownAcct)L.innerHTML=ownHtml();else if(S.fimpOpen)L.innerHTML=fimpHtml();else if(S.importing)L.innerHTML=importHtml();else if(S.help)L.innerHTML=helpHtml();else if(S.wsMenu)L.innerHTML=wsHtml();else if(S.msHelp)L.innerHTML=msHelpHtml();else if(S.gkHelp)L.innerHTML=gkHelpHtml();else if(S.menu)L.innerHTML=menuHtml();else if(S.exp)L.innerHTML=expHtml();else if(S.mail)L.innerHTML=mailHtml();else if(S.dupUi)L.innerHTML=dupHtml();else L.innerHTML=''}
 function applyWs(){const w=curWs();const r=document.documentElement;
   if(w.c){r.style.setProperty('--accent',w.c);r.style.setProperty('--accent-2',w.c);r.style.setProperty('--accent-soft',`color-mix(in srgb, ${w.c} 16%, var(--surface, #fff))`)}else['--accent','--accent-2','--accent-soft'].forEach(k=>r.style.removeProperty(k));
   const sm=$('.brand small');if(sm)sm.innerHTML=`<button class="ws-btn" data-act="wsmenu" title="Changer d’espace de travail">${esc(w.name)} <span aria-hidden="true">▾</span></button>`;
@@ -816,6 +817,13 @@ function gkHelpHtml(){return `<div class="modal" data-act="gkhx"><div class="gk"
  <label for="gk-in">Colle ta clé ici</label><input class="in mono" id="gk-in" placeholder="AIza…" value="${esc(S.settings.gKey||'')}" autocomplete="off">
  <div class="ident-row"><button class="btn btn-p" data-act="gksave">Enregistrer et tester</button><button class="btn btn-g" data-act="gkhx">Fermer</button><span id="gk-r" class="fsub" style="margin:0"></span></div>
  <p class="fsub">La clé est enregistrée dans ton compte Radar (pas besoin de la recoller sur le téléphone).</p></div></div>`}
+function ownHtml(){const d=S.ownAcct;const m=(S.team||[]).find(x=>x.id===d.id)||{email:'ce compte'};const nm=m.nom||m.email;
+  return `<div class="modal" data-act="ownx"><div role="dialog" aria-label="Changer d’admin principal"><h2>Faire de ${esc(nm)} l’admin principal ?</h2>
+   <p style="margin:0;color:var(--ink-2)"><b>${esc(m.email||'')}</b> deviendra l’admin principal : lui seul pourra nommer ou retirer des admins, supprimer un admin et passer la main à son tour.</p>
+   <p style="margin:0;color:var(--ink-2)">Toi, tu restes <b>admin</b> : tu gardes l’accès aux fiches de toute l’équipe, mais tu ne pourras plus revenir en arrière sans lui.</p>
+   ${d.err?`<div class="warnbox"><b>Échec</b><span>${esc(d.err)}</span></div>`:''}
+   <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn btn-g" data-act="ownx">Annuler</button>
+    <button class="btn btn-p" data-act="own2" ${d.busy?'disabled':''}>${d.busy?'Changement…':'Confirmer le changement'}</button></div></div></div>`}
 function acctDelHtml(){const d=S.delAcct;const m=(S.team||[]).find(x=>x.id===d.id)||{email:'ce compte'};const nm=m.nom||m.email;
   const n=[...S.P.values()].filter(p=>p._owner===d.id).length;const a=(S.admins||[]).find(x=>x.user_id===d.id);
   return `<div class="modal" data-act="acctdelx"><div role="dialog" aria-label="Supprimer un compte"><h2>Supprimer le compte de ${esc(nm)} ?</h2>
@@ -1034,6 +1042,15 @@ const ACT={
   const {error}=adm?await SB.from('admins').delete().eq('user_id',id):await SB.from('admins').insert({user_id:id,role:'admin'});
   if(error){toast('Impossible : '+error.message);b.disabled=false;return}
   const {data}=await SB.from('admins').select('user_id,role');S.admins=data||[];toast(adm?'Droits admin retirés':'Droits admin donnés');renderLayer()},
+ ownset:(b,e)=>{e?.stopPropagation();if(!canOwnAcct(b.dataset.v))return;S.menu=false;S.ownAcct={id:b.dataset.v};renderLayer()},
+ ownx:(b,e)=>{if(e&&e.target!==b)return;if(S.ownAcct?.busy)return;S.ownAcct=null;renderLayer()},
+ own2:async()=>{const d=S.ownAcct;if(!d||d.busy||!SB)return;if(!navigator.onLine){d.err='Pas de réseau : réessaie une fois connecté.';renderLayer();return}
+  d.busy=true;d.err='';renderLayer();
+  const {error}=await SB.rpc('admin_transfer_owner',{cible:d.id});
+  if(error){d.busy=false;d.err=/admin_transfer_owner|function|schema cache/i.test(error.message)?'La fonction n’est pas installée dans Supabase : exécute le fichier supabase-changer-admin-principal.sql (SQL Editor → Run).':error.message;renderLayer();return}
+  const m=(S.team||[]).find(x=>x.id===d.id);S.admins=(S.admins||[]).filter(a=>a.user_id!==d.id&&a.user_id!==USER.id).concat([{user_id:d.id,role:'owner'},{user_id:USER.id,role:'admin'}]);
+  S.role='admin';lsSet(LK()+'-role','admin');S.ownAcct=null;render();toast(`${m?.nom||m?.email||'Ce compte'} est maintenant l’admin principal. Tu restes admin.`);
+  try{const {data}=await SB.from('admins').select('user_id,role');if(data){S.admins=data;render()}}catch{}},
  acctdel:(b,e)=>{e?.stopPropagation();if(!canDelAcct(b.dataset.v))return;S.menu=false;S.delAcct={id:b.dataset.v,keep:true};renderLayer()},
  acctkeep:b=>{S.delAcct.keep=b.dataset.v==='1';renderLayer()},
  acctdelx:(b,e)=>{if(e&&e.target!==b)return;if(S.delAcct?.busy)return;S.delAcct=null;renderLayer()},

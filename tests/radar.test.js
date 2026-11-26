@@ -221,6 +221,27 @@ const T = {
     ok(/supabase-suppression-comptes\.sql/.test(r.err) && r.admStill, 'message clair si la fonction SQL n’est pas installée');
     ok(!errs.length, `aucune erreur JS (${errs.join(' | ') || 'ok'})`); await ctx.close();
   },
+  async 'Changer d’admin principal'(b) {
+    const { pg, ctx, errs } = await page(b, 'pc.html');
+    const r = await pg.evaluate(async () => {
+      USER = { id: 'u-owner', email: 'chef@x.fr' }; window.__rpc = [];
+      SB = { rpc: async (fn, args) => { __rpc.push([fn, args]); return { error: null } }, from: () => ({ select: async () => ({ data: [{ user_id: 'u-owner', role: 'admin' }, { user_id: 'u-com', role: 'owner' }] }) }) };
+      S.team = [{ id: 'u-owner', email: 'chef@x.fr' }, { id: 'u-adm', email: 'adm@x.fr' }, { id: 'u-com', email: 'com@x.fr' }];
+      S.admins = [{ user_id: 'u-owner', role: 'owner' }, { user_id: 'u-adm', role: 'admin' }];
+      const out = {}; S.role = 'admin'; out.adminSees = [canOwnAcct('u-com'), canOwnAcct('u-adm')];
+      S.role = 'owner'; S.view = 'team'; render(); out.btns = document.querySelectorAll('#team [data-act="ownset"]').length;
+      document.querySelector('#team [data-act="ownset"][data-v="u-com"]').click(); out.view = S.view; out.modal = !!document.querySelector('[data-act="own2"]');
+      document.querySelector('[data-act="own2"]').click(); await new Promise(r => setTimeout(r, 80));
+      out.rpc = JSON.stringify(__rpc[0]); out.role = S.role; out.newOwner = S.admins.find(a => a.role === 'owner')?.user_id;
+      out.btnsAfter = document.querySelectorAll('#team [data-act="ownset"]').length; out.delAfter = canDelAcct('u-com');
+      return out });
+    ok(JSON.stringify(r.adminSees) === '[false,false]', 'un simple admin ne peut pas changer l’admin principal');
+    ok(r.btns === 2 && r.modal && r.view === 'team', `bouton « Nommer admin principal » sur les 2 autres comptes, confirmation affichée`);
+    ok(r.rpc === '["admin_transfer_owner",{"cible":"u-com"}]', `appel serveur (${r.rpc})`);
+    ok(r.role === 'admin' && r.newOwner === 'u-com', 'l’ancien principal reste admin, le nouveau est principal');
+    ok(r.btnsAfter === 0 && r.delAfter === false, 'après le changement : plus de bouton, le nouveau principal ne peut pas être supprimé');
+    ok(!errs.length, `aucune erreur JS (${errs.join(' | ') || 'ok'})`); await ctx.close();
+  },
   async 'Fluidité (400 fiches)'(b) {
     const { pg, ctx } = await page(b, 'pc.html');
     const r = await pg.evaluate(() => { for (let i = 0; i < 400; i++) { const p = blank('tel'); p.ent = { nom: 'Societe ' + i, tel: '01' + String(47000000 + i).padStart(8, '0') }; p.manual = i % 2; S.P.set(p.id, p) }

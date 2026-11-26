@@ -58,9 +58,11 @@ create policy "suppression de mes fiches" on public.prospects
 insert into public.profiles (id, email)
   select id, email from auth.users on conflict (id) do nothing;
 
--- Admin principal : Elouan
+-- Admin principal : Elouan (seulement s'il n'y a encore aucun admin principal,
+-- pour ne pas annuler un changement d'admin principal fait depuis l'appli)
 insert into public.admins (user_id, role)
   select id, 'owner' from auth.users where lower(email) = 'elaze@data-links.fr'
+    and not exists (select 1 from public.admins where role = 'owner')
   on conflict (user_id) do update set role = 'owner';
 
 
@@ -106,3 +108,31 @@ $$;
 
 revoke all on function public.admin_delete_user(uuid, boolean) from public, anon;
 grant execute on function public.admin_delete_user(uuid, boolean) to authenticated;
+
+
+-- Changer d'admin principal (voir aussi supabase-changer-admin-principal.sql)
+create or replace function public.admin_transfer_owner(cible uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if auth.uid() is null or not public.is_owner() then
+    raise exception 'Seul l''admin principal peut passer la main.';
+  end if;
+  if cible = auth.uid() then
+    raise exception 'Tu es déjà l''admin principal.';
+  end if;
+  if not exists (select 1 from auth.users where id = cible) then
+    raise exception 'Compte introuvable.';
+  end if;
+
+  update public.admins set role = 'admin' where role = 'owner';
+  insert into public.admins (user_id, role) values (cible, 'owner')
+    on conflict (user_id) do update set role = 'owner', added_at = now();
+end;
+$$;
+
+revoke all on function public.admin_transfer_owner(uuid) from public, anon;
+grant execute on function public.admin_transfer_owner(uuid) to authenticated;
