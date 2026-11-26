@@ -67,6 +67,8 @@ Envoie l'adresse `https://TON-PSEUDO.github.io/radar/` à chaque commercial. La 
 
 **Changer d'admin principal** : exécute une fois le fichier `supabase-changer-admin-principal.sql` dans Supabase. Ensuite, dans l'onglet **Équipe**, l'admin principal voit « Nommer admin principal » sur chaque compte. Le nouveau devient admin principal, l'ancien reste admin. Il n'y a toujours qu'un seul admin principal.
 
+**Onglet « Recherche » (recherche d'emploi, admin principal uniquement)** : bouton « 🎯 Recherche » dans la barre du haut (sur téléphone : menu « ••• »). C'est un espace à part : fiches, agenda, statistiques et mails séparés de la prospection, avec des onglets adaptés (Entreprise, Candidature, Contacts, Suivi), des statuts de candidature et des mails tout prêts (candidature, relance, remerciement…). Exécute une fois `supabase-recherche-emploi.sql` : ces fiches deviennent illisibles pour les autres admins.
+
 Quand toute l'équipe est inscrite, tu peux fermer les inscriptions : **Authentication → Sign In / Providers**, décoche « Allow new users to sign up ».
 
 ---
@@ -94,5 +96,6 @@ Quand toute l'équipe est inscrite, tu peux fermer les inscriptions : **Authenti
 | `config.js` | Tes 2 clés Supabase |
 | `supabase.sql` | Création de la base (à exécuter une fois) |
 | `supabase-suppression-comptes.sql` | Suppression de comptes par un admin (à exécuter une fois) |
+| `supabase-recherche-emploi.sql` | Rend les fiches de l'onglet Recherche visibles par leur seul propriétaire (à exécuter une fois) |
 | `supabase-changer-admin-principal.sql` | Passer le rôle d'admin principal à un autre compte (à exécuter une fois) |
 | `sw.js`, `*.webmanifest`, `` | Installation et fonctionnement hors ligne |

@@ -242,6 +242,58 @@ const T = {
     ok(r.btnsAfter === 0 && r.delAfter === false, 'après le changement : plus de bouton, le nouveau principal ne peut pas être supprimé');
     ok(!errs.length, `aucune erreur JS (${errs.join(' | ') || 'ok'})`); await ctx.close();
   },
+  async 'Onglet Recherche (emploi, admin principal)'(b) {
+    const { pg, ctx, errs } = await page(b, 'pc.html');
+    const r = await pg.evaluate(async () => {
+      USER = { id: 'u-owner', email: 'chef@x.fr' }; const out = {};
+      const pro = blank('tel'); pro.ent = { nom: 'Cabinet Pro', siren: '123456789' }; S.P.set(pro.id, pro);
+      S.role = 'admin'; render(); out.noBtnAdmin = !document.querySelector('#nav [data-act="jobtoggle"]'); jobToggle(true); out.adminBlocked = !JOB();
+      S.role = 'owner'; render(); out.btnOwner = !!document.querySelector('#nav [data-act="jobtoggle"]');
+      document.querySelector('#nav [data-act="jobtoggle"]').click();
+      out.job = JOB(); out.ws = curWs().id; out.today = !!document.querySelector('.job-lock'); out.proHidden = !VP().some(p => p.id === pro.id);
+      out.tabs = TABS.map(t => t.id).join(','); out.statut = ST.contacte.l;
+      ACT.new(); const p = cur(); out.newWs = p.ws; p.ent.nom = 'Société Cible'; p.ent.siren = '123456789';
+      out.dup = !dupOf('123456789', p.id); out.links = linkedOf(p).length === 0;
+      await analyze(p, 'eu la RH Mme Durand au tel, poste de Ingénieur d’affaires en CDI, 42k fixe, hybride 2j, offre https://jobs.societe.fr/ia-123 , cv envoyé, rappeler jeudi 10h', { kind: 'note' });
+      out.poste = p.cand?.poste; out.contrat = p.cand?.contrat; out.sal = p.cand?.salaire; out.tt = p.cand?.teletravail; out.offre = p.cand?.offre; out.envoi = !!p.cand?.envoi;
+      out.contact = JSON.stringify((p.contacts || []).map(c => [c.civ, c.nom, c.fonction, c.decideur]));
+      out.act = (p.actions || []).some(a => !a.fait && a.type === 'Rappel'); out.noIt = !p.it?.postes && !p.impr?.nb;
+      S.tab = 'cand'; renderFiche(); out.candHead = !!document.querySelector('.job-head [data-act="mailopen"]'); out.offerLink = !!document.querySelector('.job-head a[href^="https://jobs.societe.fr"]');
+      out.noCr = !document.querySelector('[data-act="copycr"]');
+      mailOpen(p.id); out.mailK = S.mail.k; out.mailTo = S.mail.subject; out.gmail = !!document.querySelector('[data-act="mailgo"][data-v="gmail"]');
+      out.noFake = !/Data Links/.test(S.mail.body); S.mail = null; renderLayer();
+      const o = OUT.poste.find(x => x.k === 'cand'); await commitNote(p, '', o); out.statutAfter = p.statut;
+      out.outsJob = OUT.poste.map(x => x.l).includes('Entretien obtenu');
+      const a = { id: 'x', type: 'RDV', date: iso(bizDays(today(), 2)), heure: '10:00', note: 'RDV Visio' }; p.actions.push(a);
+      let opened = 0; const wo = window.open; window.open = () => { opened++; return null }; addToCal(p, a); window.open = wo; out.noAutoOutlook = opened === 0 && S.calMsg?.pid === p.id;
+      out.calTitle = rdvInfo(p, a).title;
+      jobToggle(false); out.back = !JOB() && curWs().id === 'main' && TABS.some(t => t.id === 'cyber') && ST.contacte.l === 'Contacté';
+      out.jobHiddenInPro = !VP().some(x => x.id === p.id); out.knownPro = !!VP().find(x => x.id === pro.id);
+      S.view = 'team'; S.team = [{ id: 'u-owner', email: 'chef@x.fr' }]; render(); out.teamNoJob = memberStats('u-owner', 'mois').fiches === 1;
+      return out });
+    ok(r.noBtnAdmin && r.adminBlocked, 'un admin simple n’a ni le bouton ni l’accès');
+    ok(r.btnOwner && r.job && r.ws === 'emploi' && r.today, 'l’admin principal ouvre l’onglet Recherche (tableau de bord dédié)');
+    ok(r.proHidden && r.jobHiddenInPro && r.knownPro, 'fiches de prospection et de recherche totalement séparées');
+    ok(r.tabs === 'ent,cand,contacts,suivi', `onglets adaptés : ${r.tabs} (pas d’informatique, télécom, impression…)`);
+    ok(r.statut === 'Candidature envoyée' && r.outsJob, 'statuts et issues d’appel adaptés à la recherche d’emploi');
+    ok(r.newWs === 'emploi' && r.dup && r.links, 'nouvelle fiche dans l’espace emploi, jamais fusionnée avec une fiche prospect');
+    ok(r.poste === 'Ingénieur d’affaires' && r.contrat === 'CDI' && /42k/.test(r.sal || '') && r.tt === 'Hybride' && /jobs\.societe\.fr/.test(r.offre || '') && r.envoi, `note analysée : ${r.poste} · ${r.contrat} · ${r.sal} · ${r.tt}`);
+    ok(/Durand/.test(r.contact) && /Resp\. RH/.test(r.contact), `contact recruteur détecté ${r.contact}`);
+    ok(r.act && r.noIt, 'rappel planifié, aucun champ informatique rempli');
+    ok(r.candHead && r.offerLink && r.noCr, 'onglet Candidature : mail, relance, liens offres / LinkedIn');
+    ok(r.mailK === 'relance' && r.gmail && r.noFake, `mails de candidature (${r.mailK} : ${r.mailTo}), Gmail proposé, rien sur Data Links`);
+    ok(r.statutAfter === 'contacte', 'issue « Candidature envoyée » → statut mis à jour');
+    ok(r.noAutoOutlook && /^Entretien/.test(r.calTitle), `entretien jamais envoyé automatiquement dans l’Outlook du travail (${r.calTitle})`);
+    ok(r.back, 'retour à la prospection : onglets et statuts d’origine');
+    ok(r.teamNoJob, 'statistiques d’équipe : les fiches de recherche ne comptent pas');
+    ok(!errs.length, `aucune erreur JS (${errs.join(' | ') || 'ok'})`); await ctx.close();
+  },
+  async 'Version de l’appli = version du service worker (pas de boucle de rechargement)'() {
+    const a = +(fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8').match(/const APP_V=(\d+)/) || [])[1];
+    const w = +(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').match(/radar-v(\d+)/) || [])[1];
+    ok(a && a === w, `APP_V ${a} = sw.js radar-v${w}`);
+    for (const f of ['pc.html', 'mobile.html']) { const v = [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/\?v=(\d+)/g)].map(m => +m[1]); ok(v.length && v.every(x => x === a), `${f} : fichiers en ?v=${a}`) }
+  },
   async 'Fluidité (400 fiches)'(b) {
     const { pg, ctx } = await page(b, 'pc.html');
     const r = await pg.evaluate(() => { for (let i = 0; i < 400; i++) { const p = blank('tel'); p.ent = { nom: 'Societe ' + i, tel: '01' + String(47000000 + i).padStart(8, '0') }; p.manual = i % 2; S.P.set(p.id, p) }

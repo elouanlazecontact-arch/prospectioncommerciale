@@ -1,21 +1,21 @@
 
 "use strict";
-const APP_V=70;
+const APP_V=73;
 /* ================= Données de référence ================= */
-const STATUTS=[
+let STATUTS=[
  {k:'nouveau',l:'À qualifier',c:'var(--ink-3)'},{k:'contacte',l:'Contacté',c:'var(--cold)'},{k:'rappel',l:'À rappeler',c:'var(--warm)'},
  {k:'rdv',l:'RDV pris',c:'var(--accent)'},{k:'rdv_fait',l:'RDV effectué',c:'var(--accent-2)'},{k:'devis',l:'Devis envoyé',c:'#7B61C9'},
  {k:'gagne',l:'Signé',c:'var(--ok)'},{k:'perdu',l:'Perdu',c:'var(--bad)'},{k:'ko',l:'Pas intéressé',c:'var(--hot)'}];
-const ST=Object.fromEntries(STATUTS.map(s=>[s.k,s]));
+let ST=Object.fromEntries(STATUTS.map(s=>[s.k,s]));
 const RANK={nouveau:0,contacte:1,rappel:2,rdv:3,rdv_fait:4,devis:5,gagne:6,perdu:6,ko:2};
 const TEMPS=[{k:'froid',l:'Froid'},{k:'tiede',l:'Tiède'},{k:'chaud',l:'Chaud'}];
-const ATYPES=['Appel','Rappel','Mail','Visite','RDV','Devis','Relance'];
+let ATYPES=['Appel','Rappel','Mail','Visite','RDV','Devis','Relance'];
 const SECTEURS=['Notaire / juridique','Avocat','Expert-comptable','Médical / paramédical','Conseil / RH / recrutement','Architecte','Agence immobilière','Assurance','BTP / artisan','Commerce','Industrie','Transport / logistique','Association','Restauration / hôtellerie'];
 const BESOINS=['Parc informatique','Réseau / Wi-Fi','Cybersécurité','Sauvegarde / PRA','Téléphonie / standard','Mobiles / opérateur','Internet / fibre','Impression / copieurs','Gestion documentaire','Infogérance / support','Microsoft 365 / cloud','Serveur','IA / automatisation'];
 const SATIS=['Satisfait','Moyen','Insatisfait'];
 const FONCTIONS=['Dirigeant / gérant','DG','DAF','DSI / resp. IT','Office manager','Assistante / accueil','Resp. RH','Resp. opérations','Associé'];
 
-const TABS=[
+let TABS=[
  {id:'ent',l:'Entreprise',fields:[
   {k:'ent.nom',l:'Raison sociale',t:'text',w:2,sec:'Identité'},
   {k:'ent.enseigne',l:'Enseigne / nom commercial',t:'text'},
@@ -121,7 +121,7 @@ const TABS=[
  {id:'suivi',l:'Suivi',custom:true},
  {id:'cr',l:'Compte rendu',custom:true},
 ];
-const CFIELDS=[
+let CFIELDS=[
  {k:'civ',l:'Civilité',t:'single',o:['M.','Mme']},
  {k:'decideur',l:'Décideur',t:'single',o:['Oui','Non','Influenceur']},
  {k:'prenom',l:'Prénom',t:'text'},{k:'nom',l:'Nom',t:'text'},
@@ -131,10 +131,10 @@ const CFIELDS=[
  {k:'note',l:'Note',t:'text',w:2},
 ];
 const FIELD={};TABS.forEach(t=>(t.fields||[]).forEach(f=>FIELD[f.k]=f));
-const CFIELD=Object.fromEntries(CFIELDS.map(f=>[f.k,f]));
+let CFIELD=Object.fromEntries(CFIELDS.map(f=>[f.k,f]));
 const EXCL=/^(aucun|aucune|jamais|ne sait pas)/i;
 
-const OUT={
+let OUT={
  poste:[
   {k:'nrp',l:'Répondeur / NRP',key:'1',statut:'contacte',a:{type:'Rappel',in:1},retry:true},
   {k:'barrage',l:'Barrage',key:'2',statut:'rappel',a:{type:'Rappel',in:1},retry:true},
@@ -156,6 +156,97 @@ const OUT={
   {k:'ferme',l:'Fermé / absent',a:{type:'Visite',in:7}},
   {k:'exclu',l:'Hors cible',statut:'perdu'},
  ]};
+
+/* ================= Recherche d'emploi (onglet réservé à l'admin principal) =================
+   Espace à part (ws « emploi ») : mêmes outils (fiches, contacts, appels, mails, rappels, agenda, autour de moi),
+   mais vocabulaire, onglets et mails adaptés à une recherche d'entreprise. Jamais visible des autres comptes. */
+const JOB_WS={id:'emploi',name:'Recherche d’emploi',c:'#6D4FC2'};
+const JOB_SECTEURS=['ESN / services informatiques','Éditeur logiciel / SaaS','Cybersécurité','Télécom / réseaux','Cloud / data / IA','Bureautique / impression','Intégrateur / distributeur IT','Industrie','Énergie / environnement','Conseil','Banque / assurance','Immobilier / BTP','Santé','Transport / logistique','Commerce / distribution','Autre'];
+const JOB_FONCTIONS=['Dirigeant / gérant','Directeur commercial','Manager commercial','Resp. RH','Chargé(e) de recrutement','Cabinet de recrutement','Ingénieur d’affaires','Contact réseau / alumni','Assistante / accueil'];
+const JOB_STATUTS=[
+ {k:'nouveau',l:'À contacter',c:'var(--ink-3)'},{k:'contacte',l:'Candidature envoyée',c:'var(--cold)'},{k:'rappel',l:'À relancer',c:'var(--warm)'},
+ {k:'rdv',l:'Entretien prévu',c:'var(--accent)'},{k:'rdv_fait',l:'Entretien passé',c:'var(--accent-2)'},{k:'devis',l:'Offre reçue',c:'#7B61C9'},
+ {k:'gagne',l:'Offre acceptée',c:'var(--ok)'},{k:'perdu',l:'Refus',c:'var(--bad)'},{k:'ko',l:'Pas de poste',c:'var(--hot)'}];
+const JOB_TABS=[
+ {id:'ent',l:'Entreprise',fields:[
+  {k:'ent.nom',l:'Raison sociale',t:'text',w:2,sec:'Identité'},
+  {k:'ent.enseigne',l:'Nom commercial / marque',t:'text'},
+  {k:'ent.categorie',l:'Taille',t:'single',o:['Micro-entreprise','PME','ETI','Grande entreprise','Start-up'],w:2},
+  {k:'ent.secteur',l:'Secteur',t:'single',o:JOB_SECTEURS,w:2},
+  {k:'ent.metier',l:'Ce qu’ils font',t:'text',w:2},
+  {k:'ent.effectif',l:'Effectif',t:'single',o:['1–5','6–10','11–19','20–49','50–99','100–249','250 +'],w:2},
+  {k:'ent.site',l:'Site web',t:'text',sec:'Coordonnées'},
+  {k:'ent.linkedin',l:'Page LinkedIn',t:'text'},
+  {k:'ent.carrieres',l:'Page carrières / offres',t:'text',w:2,ph:'https://…/carrieres'},
+  {k:'ent.tel',l:'Standard',t:'tel'},
+  {k:'ent.email',l:'Email RH / générique',t:'email'},
+  {k:'ent.adresse',l:'Adresse',t:'text',w:2},
+  {k:'ent.cp',l:'Code postal',t:'mono'},
+  {k:'ent.ville',l:'Ville',t:'text'},
+  {k:'ent.notes',l:'Ce que je sais d’eux (actus, clients, produits, culture)',t:'area',w:2,sec:'Notes'},
+  {k:'ent.ca',l:'Chiffre d’affaires',t:'text',reg:true,sec:'Registre officiel'},
+  {k:'ent.caEvol',l:'Évolution du CA',t:'text',reg:true},
+  {k:'ent.creation',l:'Date de création',t:'text',reg:true},
+ ]},
+ {id:'cand',l:'Candidature',fields:[
+  {k:'cand.poste',l:'Poste visé',t:'text',w:2,ph:'ex. Ingénieur d’affaires',sec:'Le poste'},
+  {k:'cand.contrat',l:'Contrat',t:'single',o:['CDI','CDD','Alternance','Stage','Freelance'],w:2},
+  {k:'cand.canal',l:'Comment je les approche',t:'single',o:['Candidature spontanée','Offre publiée','LinkedIn','Réseau / recommandation','Cooptation','Salon / forum','Cabinet de recrutement','Job board (Indeed, APEC, WTTJ…)','Terrain'],w:2},
+  {k:'cand.offre',l:'Lien de l’offre',t:'text',w:2,ph:'https://…'},
+  {k:'cand.lieu',l:'Lieu du poste',t:'text'},
+  {k:'cand.teletravail',l:'Télétravail',t:'single',o:['Sur site','Hybride','Full remote']},
+  {k:'cand.salaire',l:'Rémunération (proposée / visée)',t:'text',ph:'ex. 40 k€ fixe + variable'},
+  {k:'cand.envoi',l:'Candidature envoyée le',t:'date',sec:'Ma candidature'},
+  {k:'cand.docs',l:'Documents envoyés',t:'multi',o:['CV','Lettre de motivation','Portfolio / références','Formulaire en ligne'],w:2},
+  {k:'cand.interet',l:'Mon intérêt',t:'single',o:['Coup de cœur','Intéressant','À voir'],w:2},
+  {k:'cand.motivation',l:'Pourquoi eux / mon angle d’approche',t:'area',w:2},
+  {k:'cand.prepa',l:'Préparation entretien (questions à poser, points à mettre en avant)',t:'area',w:2,sec:'Entretiens'},
+  {k:'cand.retours',l:'Retours d’entretien / prochaines étapes',t:'area',w:2},
+ ]},
+ {id:'contacts',l:'Contacts',custom:true},
+ {id:'suivi',l:'Suivi',custom:true},
+];
+const JOB_CFIELDS=[
+ {k:'civ',l:'Civilité',t:'single',o:['M.','Mme']},
+ {k:'decideur',l:'Décide du recrutement',t:'single',o:['Oui','Non','Influenceur']},
+ {k:'prenom',l:'Prénom',t:'text'},{k:'nom',l:'Nom',t:'text'},
+ {k:'fonction',l:'Fonction',t:'single',o:JOB_FONCTIONS,w:2},
+ {k:'tel',l:'Ligne directe',t:'tel'},{k:'mobile',l:'Mobile',t:'tel'},
+ {k:'email',l:'Email',t:'email',w:2},{k:'linkedin',l:'LinkedIn',t:'text',w:2},
+ {k:'note',l:'Note (comment je l’ai connu, ce qu’on s’est dit)',t:'text',w:2},
+];
+const JOB_ATYPES=['Appel','Rappel','Mail','Relance','RDV','Visite'];
+const JOB_OUT={
+ poste:[
+  {k:'nrp',l:'Répondeur / NRP',key:'1',a:{type:'Rappel',in:1},retry:true},
+  {k:'barrage',l:'Standard / barrage',key:'2',a:{type:'Rappel',in:1},retry:true},
+  {k:'rappel',l:'Rappel demandé',key:'3',statut:'rappel',a:{type:'Rappel',in:1},ask:true},
+  {k:'doc',l:'CV à envoyer',key:'4',statut:'rappel',a:{type:'Mail',in:0}},
+  {k:'cand',l:'Candidature envoyée',key:'5',statut:'contacte',a:{type:'Relance',in:5}},
+  {k:'rdv',l:'Entretien obtenu',key:'6',statut:'rdv',temp:'chaud',a:{type:'RDV',in:2},ask:true,cls:'rdv'},
+  {k:'parle',l:'Échange réseau',key:'7',a:{type:'Relance',in:10}},
+  {k:'ko',l:'Pas de poste',key:'8',statut:'ko',temp:'froid',cls:'ko'},
+  {k:'faux',l:'Faux numéro',key:'9'},
+ ],
+ terrain:[
+  {k:'cand',l:'CV déposé',statut:'contacte',a:{type:'Relance',in:5}},
+  {k:'decideur',l:'Recruteur rencontré',statut:'rappel',temp:'tiede',a:{type:'Rappel',in:2}},
+  {k:'repasser',l:'Repasser',a:{type:'Visite',in:7},ask:true},
+  {k:'rdv',l:'Entretien obtenu',statut:'rdv',temp:'chaud',a:{type:'RDV',in:2},ask:true,cls:'rdv'},
+  {k:'ko',l:'Pas de poste',statut:'ko',temp:'froid',cls:'ko'},
+  {k:'ferme',l:'Fermé / absent',a:{type:'Visite',in:7}},
+ ]};
+const PRO={STATUTS,TABS,CFIELDS,ATYPES,OUT};
+const PRO_FIELD={...FIELD};const JOB_FIELD={};JOB_TABS.forEach(t=>(t.fields||[]).forEach(f=>JOB_FIELD[f.k]=f));
+const JOB_KEYS=new Set(Object.keys(JOB_FIELD));
+/* Recherche active : seulement pour l'admin principal */
+const JOB=()=>!!S.job&&S.role==='owner';
+function applyDomain(){const j=JOB();if(S._dom===j)return;S._dom=j;
+  STATUTS=j?JOB_STATUTS:PRO.STATUTS;ST=Object.fromEntries(STATUTS.map(x=>[x.k,x]));TABS=j?JOB_TABS:PRO.TABS;CFIELDS=j?JOB_CFIELDS:PRO.CFIELDS;CFIELD=Object.fromEntries(CFIELDS.map(f=>[f.k,f]));
+  ATYPES=j?JOB_ATYPES:PRO.ATYPES;OUT=j?JOB_OUT:PRO.OUT;MAIL_K=j?JOB_MAIL_K:PRO_MAIL_K;
+  for(const k of Object.keys(FIELD))delete FIELD[k];Object.assign(FIELD,PRO_FIELD,j?JOB_FIELD:{});
+  if(!TABS.some(t=>t.id===S.tab))S.tab='ent'}
+function jobToggle(on){on=on==null?!JOB():!!on;if(on&&S.role!=='owner')return;S.job=on;lsSet(LK()+'-job',on);S.sel=null;S.filter='all';S.q='';if($('#q'))$('#q').value='';S.session=null;S.menu=false;S.ask=null;S.view='today';S.who='me';applyWs();renderLayer();render();toast(on?'🎯 Recherche d’emploi : fiches, agenda et mails séparés de la prospection':'Retour à la prospection « '+curWs().name+' »')}
 
 /* ================= Utilitaires ================= */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -200,7 +291,7 @@ const cur=()=>S.P.get(S.sel);
 const CFG=window.RADAR_CONFIG||{};let SB=null,USER=null,RT=null;
 const LK=()=>'radar-'+(USER?.id||'local');
 function loadLocal(){S.P.clear();for(const p of lsGet(LK()+'-data',[]))if(p&&p.id)S.P.set(p.id,p);
-  S.settings={objectif:20,...lsGet(LK()+'-settings',{})};S.ws=lsGet(LK()+'-ws','main');if(S.settings.cal==='live'&&proMail())S.settings.cal='m365';S.queue=new Set(lsGet(LK()+'-queue',[]))}
+  S.settings={objectif:20,...lsGet(LK()+'-settings',{})};S.ws=lsGet(LK()+'-ws','main');S.job=lsGet(LK()+'-job',false);if(S.settings.cal==='live'&&proMail())S.settings.cal='m365';S.queue=new Set(lsGet(LK()+'-queue',[]))}
 /* ---------- Rôles : admin = accès aux fiches de toute l'équipe ---------- */
 const isAdmin=()=>S.role==='admin'||S.role==='owner';
 const ownerOf=p=>p?._owner||USER?.id;
@@ -210,9 +301,9 @@ function canDelAcct(id){if(!isAdmin()||!id||id===USER?.id)return false;const a=(
 /* ---------- Espaces de travail (ex. Data Links / Becloud) : séparation complète des fiches ---------- */
 const WS_COLORS=['#0B6B6A','#2F6FD6','#8A4FD0','#C2412D','#B7791F','#1F8A4C','#C2185B'];
 function wsList(){const L=S.settings?.ws;return Array.isArray(L)&&L.length?L:[{id:'main',name:'Data Links',c:''}]}
-const curWs=()=>{const L=wsList();return L.find(w=>w.id===S.ws)||L[0]};
+const curWs=()=>{if(JOB())return JOB_WS;const L=wsList();return L.find(w=>w.id===S.ws)||L[0]};
 const wsOf=p=>p?.ws||'main';const inWs=p=>wsOf(p)===curWs().id;
-function vis(p){if(!inWs(p))return false;if(!isAdmin()||S.who==='all')return true;if(!S.who||S.who==='me')return !p._owner||p._owner===USER?.id;return p._owner===S.who}
+function vis(p){if(!inWs(p))return false;if(JOB()||wsOf(p)==='emploi')return !p._owner||p._owner===USER?.id;if(!isAdmin()||S.who==='all')return true;if(!S.who||S.who==='me')return !p._owner||p._owner===USER?.id;return p._owner===S.who}
 const VP=()=>[...S.P.values()].filter(vis);
 const memberName=id=>{if(!id||id===USER?.id)return'Moi';const m=(S.team||[]).find(x=>x.id===id);return m?(m.nom||m.email.split('@')[0]):'Collègue'};
 async function loadRole(){if(!SB||!USER)return;
@@ -246,7 +337,7 @@ function sameCompany(a,b){const sa=sirOf(a),sb=sirOf(b);
   if(da.some(n=>db.includes(n))&&(sameName||(a.ent?.cp&&a.ent.cp===b.ent?.cp)))return'même dirigeant';
   if(sameName&&(!a.ent?.cp||!b.ent?.cp)&&ka.some(k=>k.length>=8&&kb.includes(k)))return'même nom';
   return''}
-function linkKeys(p){const o=sirOf(p),k=[];if(o.siren)k.push('n'+o.siren);for(const t of telsOf(p))k.push('t'+t);for(const m of mailsOf(p))k.push('m'+m);
+function linkKeys(p){if(wsOf(p)==='emploi')return[];const o=sirOf(p),k=[];if(o.siren)k.push('n'+o.siren);for(const t of telsOf(p))k.push('t'+t);for(const m of mailsOf(p))k.push('m'+m);
   for(const n of [p.ent?.nom,p.ent?.enseigne])if(n){const x=nmKey(n);if(x.length>=4)k.push('k'+x)}for(const c of p.contacts||[]){const n=pName(c);if(n.includes(' '))k.push('d'+n)}return k.map(x=>okey(p)+'|'+x)}
 let LIDX=null;function linkIndex(){const m=new Map();for(const p of S.P.values())for(const k of linkKeys(p)){if(!m.has(k))m.set(k,new Set());m.get(k).add(p.id)}return m}
 function linkedOf(p,idx){idx=idx||linkIndex();const cand=new Set();for(const k of linkKeys(p))for(const id of idx.get(k)||[])cand.add(id);const out=[];for(const id of cand){const q=S.P.get(id);if(!q){continue}if(q.id===p.id||okey(q)!==okey(p)||q.exemple||p.exemple)continue;const why=sameCompany(p,q);if(why)out.push({q,why})}return out}
@@ -392,7 +483,7 @@ function qualif(p){let tot=0,ok=0;
 function tabCount(p,t){if(t.id==='cr')return['✓',null];if(t.id==='contacts')return[p.contacts?.length||0,null];if(t.id==='suivi')return[(p.actions||[]).filter(a=>!a.fait).length,null];
   const fs=t.fields.filter(f=>f.t!=='area'&&!f.reg&&!f.hidden);return[fs.filter(f=>filled(getP(p,f.k))).length,fs.length]}
 function displayName(p){return p.ent?.nom||p.ent?.enseigne||'Sans nom'}
-function excluded(p){const s=norm([p.ent?.nom,p.ent?.enseigne,p.ent?.activite,p.ent?.secteur,p.ent?.naf].join(' '));
+function excluded(p){if(wsOf(p)==='emploi')return'';const s=norm([p.ent?.nom,p.ent?.enseigne,p.ent?.activite,p.ent?.secteur,p.ent?.naf].join(' '));
   if(/\b(banque|bnp|credit agricole|societe generale|lcl|caisse d'epargne|bred|cic|la poste)\b/.test(s))return'Banque / agence bancaire : décision IT au siège.';
   if(/\b(pharmacie|speedy|franchise|franchis|midas|norauto|carglass)\b/.test(s)||p.ent?.groupe==='Oui')return'Franchise ou réseau : la décision IT se prend au siège.';
   return''}
@@ -416,8 +507,9 @@ function teamHtml(){const d=new Date();const mo=`${d.getFullYear()}-${pad(d.getM
       ${S.role==='owner'&&m.id!==USER.id&&adm?.role!=='owner'?`<button class="btn btn-g btn-s" data-act="admtoggle" data-v="${m.id}">${adm?'Retirer admin':'Rendre admin'}</button>`:''}
       ${canOwnAcct(m.id)?`<button class="btn btn-q btn-s" data-act="ownset" data-v="${m.id}" title="Faire de ce compte l’admin principal">Nommer admin principal</button>`:''}${canDelAcct(m.id)?`<button class="btn btn-q btn-s acct-del" data-act="acctdel" data-v="${m.id}" title="Supprimer ce compte">Supprimer</button>`:''}</div>`}).join('');
   return `<div class="f"><span class="lab">Équipe (accès admin)</span><div class="team">${rows||'<span class="cr-sub">Tes collègues apparaissent ici dès leur première connexion.</span>'}</div></div>`}
-function renderWho(){for(const nav of $$('nav')){let b=nav.querySelector('[data-v="team"]');if(isAdmin()&&!b){const ag=nav.querySelector('[data-v="agenda"]');if(ag){b=ag.cloneNode(true);b.dataset.v='team';const svg=b.querySelector('svg');b.innerHTML=(svg?'<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 16c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5M12 12.2c2.5-.4 4.6.8 5.2 3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>':'')+'Équipe';ag.after(b)}}else if(!isAdmin()&&b)b.remove()}
-  const w=$('#who-wrap');if(!w)return;if(!isAdmin()){w.innerHTML='';return}
+function renderWho(){const nv=$('#nav');if(nv){let jb=nv.querySelector('[data-act="jobtoggle"]');if(S.role==='owner'){if(!jb){jb=document.createElement('button');jb.dataset.act='jobtoggle';jb.className='job-nav';nv.append(jb)}jb.textContent=JOB()?'← Prospection':'🎯 Recherche';jb.title=JOB()?'Revenir à la prospection':'Recherche d’emploi (visible par toi seul)';jb.setAttribute('aria-pressed',String(JOB()))}else if(jb)jb.remove()}
+  for(const nav of $$('nav')){let b=nav.querySelector('[data-v="team"]');if(JOB()&&b){b.remove();continue}if(JOB())continue;if(isAdmin()&&!b){const ag=nav.querySelector('[data-v="agenda"]');if(ag){b=ag.cloneNode(true);b.dataset.v='team';const svg=b.querySelector('svg');b.innerHTML=(svg?'<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 16c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5M12 12.2c2.5-.4 4.6.8 5.2 3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>':'')+'Équipe';ag.after(b)}}else if(!isAdmin()&&b)b.remove()}
+  const w=$('#who-wrap');if(!w)return;if(!isAdmin()||JOB()){w.innerHTML='';return}
   const opts=[['me','Mes fiches'],['all','Toute l’équipe'],...(S.team||[]).filter(m=>m.id!==USER?.id).map(m=>[m.id,m.nom||m.email])];
   w.innerHTML=`<label class="who"><span>👁</span><select id="who-sel" aria-label="Fiches affichées">${opts.map(([v,l])=>`<option value="${v}" ${S.who===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`}
 function render(){applyWs();
@@ -476,7 +568,7 @@ function renderTeam(){const el=$('#team');if(!el)return;if(!isAdmin()){el.innerH
    <p class="hint">Clique sur un collaborateur pour ouvrir ses fiches. « Décrochés » = appels hors répondeur, barrage et faux numéro. « Appels → RDV » = RDV pris ÷ appels sur la période.</p>`}
 /* ================= Aujourd'hui ================= */
 function renderToday(){
-  const el=$('#today');if(!el)return;
+  const el=$('#today');if(!el)return;if(JOB())return renderJobToday(el);
   const h=new Date().getHours();const t=iso(today());
   const acts=allActions().filter(x=>!x.a.fait&&x.a.date&&x.a.date<=t).sort((x,y)=>(x.a.date+(x.a.heure||'99'))<(y.a.date+(y.a.heure||'99'))?-1:1);
   const late=acts.filter(x=>x.a.date<t).length;
@@ -519,7 +611,44 @@ function renderToday(){
     </div>
   </div>`;
 }
-function emptyStart(){return `<div class="empty"><h3>Ton radar est vide</h3><span>Crée ta première fiche : tape le nom ou colle un SIRET, l'outil remplit le reste.</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn btn-p" data-act="new">+ Premier prospect</button><button class="btn btn-g" data-act="seed">Voir 3 exemples</button></div></div>`}
+
+/* ================= Recherche d'emploi : tableau de bord ================= */
+function renderJobToday(el){const t=iso(today());const P=VP();const h=new Date().getHours();
+  const acts=allActions().filter(x=>!x.a.fait&&x.a.date&&x.a.date<=t).sort((x,y)=>(x.a.date+(x.a.heure||'99'))<(y.a.date+(y.a.heure||'99'))?-1:1);
+  const late=acts.filter(x=>x.a.date<t).length;const mo=t.slice(0,7);
+  const sent=P.filter(p=>p.cand?.envoi||['contacte','rdv','rdv_fait','devis','gagne','perdu'].includes(p.statut)).length;
+  const sentMo=P.filter(p=>String(p.cand?.envoi||'').startsWith(mo)||(p.journal||[]).some(j=>String(j.date).startsWith(mo)&&/candidature envoy|cv d[ée]pos|Mail préparé : (Candidature|Réponse)/i.test(j.issue||''))).length;
+  const itv=P.filter(p=>String(p.rdvPrisLe||'').startsWith(mo)).length;const obj=S.settings.jobObj||4;
+  const next=allActions().filter(x=>!x.a.fait&&x.a.type==='RDV'&&x.a.date>=t).sort((x,y)=>(x.a.date+(x.a.heure||''))<(y.a.date+(y.a.heure||''))?-1:1).slice(0,5);
+  const offres=P.filter(p=>p.statut==='devis'||p.statut==='gagne');
+  const counts=STATUTS.map(x=>({...x,n:P.filter(p=>p.statut===x.k).length}));const tot=P.length||1;
+  const coeur=P.filter(p=>p.cand?.interet==='Coup de cœur'&&!['gagne','perdu','ko'].includes(p.statut)).slice(0,6);
+  el.innerHTML=`<div class="hello"><div><h1>${h<12?'Bonjour':h<18?'Bon après-midi':'Bonsoir'} — recherche d’emploi</h1>
+    <p>${acts.length?`${acts.length} action${acts.length>1?'s':''} à faire${late?`, dont ${late} en retard`:''}.`:'Rien en retard. Une bonne journée pour décrocher des entretiens.'} <span class="job-lock">🔒 Visible par toi seul</span></p></div>
+    <div class="hacts"><button class="btn btn-p" data-act="new">+ Nouvelle entreprise</button>${S.mode==='poste'?`<button class="btn btn-g" data-act="session">📞 Session d’appels${acts.length?` <span class="hcount">${acts.length}</span>`:''}</button>`:''}<button class="btn btn-g" data-act="view" data-v="around">📍 Autour de moi</button><button class="btn btn-q" data-act="jobtoggle">← Prospection</button></div></div>
+  <div class="dk">
+    <div class="dk-t main"><span class="k">Entretiens obtenus ce mois</span><span class="v num">${itv}<small> / ${obj}</small></span><div class="bar"><i style="width:${Math.min(100,itv/obj*100)}%"></i></div><span class="s">${itv>=obj?'Objectif atteint 🎯':`Encore ${obj-itv} pour l’objectif`}</span></div>
+    <button class="dk-t" data-act="filter" data-v="contacte"><span class="k">Candidatures</span><span class="v num">${sent}</span><span class="s">dont ${sentMo} ce mois →</span></button>
+    <button class="dk-t ${late?'alert':''}" data-act="view" data-v="agenda"><span class="k">En retard</span><span class="v num">${late}</span><span class="s">${late?'à rattraper →':'tout est à jour'}</span></button>
+    <button class="dk-t" data-act="filter" data-v="rdv"><span class="k">Entretiens à venir</span><span class="v num">${next.length}</span><span class="s">voir les fiches →</span></button>
+    <button class="dk-t ${offres.length?'warm':''}" data-act="filter" data-v="devis"><span class="k">Offres</span><span class="v num">${offres.length}</span><span class="s">${offres.length?'à étudier →':'pas encore'}</span></button>
+  </div>
+  <div class="two">
+    <div class="card"><h2>À faire maintenant <button class="btn btn-q btn-s" data-act="view" data-v="agenda">Tout l'agenda →</button></h2>
+      ${acts.length?acts.slice(0,12).map(todoRow).join(''):P.length?`<div class="empty" style="padding:14px">Aucune action prévue aujourd'hui. Relance une candidature ou ajoute une entreprise.</div>`:emptyStart()}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+      <div class="card"><h2>📅 Prochains entretiens</h2>
+        ${next.length?next.map(({p,a})=>`<button class="todo" data-act="open" data-id="${p.id}" data-tab="cand"><span class="atype">Entretien</span><span style="min-width:0"><div class="t">${esc(displayName(p))}</div><div class="n">${esc([p.cand?.poste,a.note&&a.note.replace(/^RDV\s*/,''),a.heure&&a.heure.replace(':','h')].filter(Boolean).join(' · '))}</div></span><span class="due ${dueClass(a)}">${esc(fmtDate(a.date))}</span></button>`).join(''):`<div class="n" style="color:var(--ink-3);font-size:13px">Aucun entretien prévu. L’issue « Entretien obtenu » l’ajoute ici et dans ton agenda.</div>`}
+      </div>
+      <div class="card"><h2>Pipeline <span class="lbl">${P.length} entreprise${P.length>1?'s':''}</span></h2>
+        <div class="pipe">${counts.filter(c=>c.n).map(c=>`<i style="width:${c.n/tot*100}%;background:${c.c}" title="${esc(c.l)} : ${c.n}"></i>`).join('')}</div>
+        <div class="pl">${counts.map(c=>`<button data-act="filter" data-v="${c.k}"><i style="background:${c.c}"></i>${esc(c.l)}</button><span class="num">${c.n}</span>`).join('')}</div>
+      </div>
+      ${coeur.length?`<div class="card"><h2>💜 Coups de cœur</h2>${coeur.map(p=>`<button class="todo" data-act="open" data-id="${p.id}"><span class="tdot" data-t="chaud"></span><span style="min-width:0"><div class="t">${esc(displayName(p))}</div><div class="n">${esc([ST[p.statut]?.l,p.cand?.poste,p.ent?.ville].filter(Boolean).join(' · '))}</div></span><span class="due ${dueClass(nextAction(p))}">${esc(nextAction(p)?fmtDate(nextAction(p).date):'—')}</span></button>`).join('')}</div>`:''}
+    </div>
+  </div>`}
+function emptyStart(){if(JOB())return `<div class="empty"><h3>Aucune entreprise pour l’instant</h3><span>Ajoute les entreprises qui t’intéressent : tape le nom ou colle un SIRET, la fiche se remplit depuis le registre officiel. Tu peux aussi repérer celles autour de toi.</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn btn-p" data-act="new">+ Première entreprise</button><button class="btn btn-g" data-act="view" data-v="around">📍 Autour de moi</button></div></div>`;return `<div class="empty"><h3>Ton radar est vide</h3><span>Crée ta première fiche : tape le nom ou colle un SIRET, l'outil remplit le reste.</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn btn-p" data-act="new">+ Premier prospect</button><button class="btn btn-g" data-act="seed">Voir 3 exemples</button></div></div>`}
 function todoRow({p,a}){const c=dueClass(a);return `<button class="todo" data-act="open" data-id="${p.id}" data-tab="suivi"><span class="atype">${esc(a.type)}</span><span style="min-width:0"><div class="t">${esc(displayName(p))}</div><div class="n">${esc([a.note,p.contacts?.[0]&&[p.contacts[0].prenom,p.contacts[0].nom].filter(Boolean).join(' '),fmtTel(p.contacts?.[0]?.tel||p.contacts?.[0]?.mobile||p.ent?.tel)].filter(Boolean).join(' · '))}</div></span><span class="due ${c}">${esc(c==='late'?fmtDate(a.date):a.heure||fmtDate(a.date))}</span></button>`}
 
 /* ================= Agenda ================= */
@@ -530,6 +659,7 @@ function autoFollow(force=false){if(S.settings.autoFollow===false)return 0;const
   const t=today(),T=iso(t);let n=0;const mk=(p,type,note,inD=0)=>{const date=iso(inD?bizDays(t,inD):(t.getDay()%6?t:bizDays(t,0)));if(addAction(p,{type,date,heure:'',note,gen:true})){touch(p);n++}};
   for(const p of VP()){if(p.exemple||(p._owner&&p._owner!==USER?.id)||['gagne','perdu','ko','nouveau'].includes(p.statut))continue;
     if((p.actions||[]).some(a=>!a.fait))continue;const lt=lastTouch(p);if(!lt)continue;const gap=bizBetween(jDate(lt),t);const lf=lt.split('-').reverse().join('/');
+    if(wsOf(p)==='emploi'){if(p.statut==='devis'&&gap>=2)mk(p,'Mail',`Offre reçue le ${lf} : donner ta réponse`);else if(p.statut==='rdv_fait'&&gap>=1)mk(p,'Mail',`Envoyer un mail de remerciement après l’entretien`);else if(p.statut==='rdv'&&gap>=1&&!(p.actions||[]).some(a=>a.type==='RDV'&&!a.fait))mk(p,'Appel',`L’entretien a-t-il eu lieu ? Mets à jour le statut`);else if((p.statut==='rappel'||p.statut==='contacte')&&gap>=5)mk(p,'Relance',`Relance candidature : sans nouvelles depuis le ${lf}`);continue}
     if(p.statut==='devis'&&gap>=5)mk(p,'Relance',`Relance auto : devis sans réponse depuis le ${lf}`);
     else if(p.statut==='rdv_fait'&&gap>=1)mk(p,'Mail',`Relance auto : envoyer le compte rendu / la proposition suite au RDV`);
     else if(p.statut==='rdv'&&gap>=1&&!(p.actions||[]).some(a=>a.type==='RDV'&&!a.fait))mk(p,'Appel',`Le RDV a-t-il eu lieu ? Mets à jour le statut`);
@@ -588,28 +718,28 @@ function foldState(){if(!S.fold)S.fold=lsGet('radar-fold',{todo:true,clos:true})
 function retryAct(p){return (p.actions||[]).find(a=>!a.fait&&a.retry)}
 function moreRows(g,k){const lim=(S.more||{})[k]||80;return g.slice(0,lim).map(rowHtml).join('')+(g.length>lim?`<button class="more-rows" data-act="morerows" data-v="${k}">Afficher les ${Math.min(200,g.length-lim)} suivantes · ${g.length-lim} restantes</button>`:'')}
 function groupedRows(L){const t=iso(today());const G=[
-   ['retry','📞 À rappeler · speech à faire',p=>!!retryAct(p)],
+   ['retry',JOB()?'📞 À rappeler':'📞 À rappeler · speech à faire',p=>!!retryAct(p)],
    ['due','🔔 À faire aujourd’hui',p=>{const a=nextAction(p);return a&&a.date&&a.date<=t}],
    ['plan','📅 Planifiés',p=>!!nextAction(p)],
    ['cours','💬 En cours, sans action prévue',p=>!['gagne','perdu','ko'].includes(p.statut)&&!untreated(p)],
-   ['clos','🗂️ Clos (signés, perdus, pas intéressés)',p=>['gagne','perdu','ko'].includes(p.statut)],
+   ['clos',JOB()?'🗂️ Clos (offres acceptées, refus, pas de poste)':'🗂️ Clos (signés, perdus, pas intéressés)',p=>['gagne','perdu','ko'].includes(p.statut)],
    ['todo','📥 À traiter',p=>true]];
   const used=new Set(),out=[];for(const [k,l,f] of G){const g=L.filter(p=>!used.has(p.id)&&(k==='todo'?untreated(p):k==='plan'||k==='due'?!untreated(p)&&f(p):f(p)));g.forEach(p=>used.add(p.id));if(g.length)out.push([k,l,g])}
   for(const x of out)if(x[0]==='todo')x[2].sort(byPrio);
   /* le dossier « À traiter » vient en premier, replié par défaut */
   out.sort((a,b)=>(a[0]==='todo'?-1:0)-(b[0]==='todo'?-1:0));const F=foldState();
-  return out.map(([k,l,g])=>{const closed=!!F[k];return `<section class="fold${k==='todo'?' fold-todo':''}"><button class="fold-h" data-act="fold" data-v="${k}" aria-expanded="${!closed}"><span class="fold-ar">${closed?'▸':'▾'}</span><span class="fold-l">${l}</span><span class="fold-n">${g.length}</span></button>${closed?(k==='todo'?`<div class="fold-hint">Sociétés jamais appelées, sans note ni statut (imports, fiches créées). <button class="lnk" data-act="fold" data-v="todo">Ouvrir le dossier</button> · <button class="lnk" data-act="sesstodo">Lancer une session d’appels sur ces ${g.length} fiches</button></div>`:''):moreRows(g,k)}</section>`}).join('')}
+  return out.map(([k,l,g])=>{const closed=!!F[k];return `<section class="fold${k==='todo'?' fold-todo':''}"><button class="fold-h" data-act="fold" data-v="${k}" aria-expanded="${!closed}"><span class="fold-ar">${closed?'▸':'▾'}</span><span class="fold-l">${l}</span><span class="fold-n">${g.length}</span></button>${closed?(k==='todo'?`<div class="fold-hint">${JOB()?'Entreprises pas encore contactées (repérées, importées).':'Sociétés jamais appelées, sans note ni statut (imports, fiches créées).'} <button class="lnk" data-act="fold" data-v="todo">Ouvrir le dossier</button> · <button class="lnk" data-act="sesstodo">Lancer une session d’appels sur ces ${g.length} fiches</button></div>`:''):moreRows(g,k)}</section>`}).join('')}
 function renderList(){
   const el=$('#list');if(!el)return;const keepTop=el.scrollTop;queueMicrotask(()=>{if(el.isConnected)el.scrollTop=keepTop});const L=filtered();if(S.filter==='todo')L.sort(byPrio);
-  const F=[['all','Tous'],['due','À faire'],['todo','Jamais traitées'],['retry','À rappeler'],['chaud','Chauds'],['terrain','Terrain'],...(S.lastBatch?.length?[['batch','Dernier ajout']]:[]),...([...S.P.values()].some(p=>p.rne?.status==='a_verifier')?[['rneko','Registre à confirmer']]:[]),...STATUTS.slice(0,6).map(s=>[s.k,s.l]),['ko','Pas intéressé']];
+  const F=[['all','Tous'],['due','À faire'],['todo','Jamais traitées'],['retry','À rappeler'],['chaud','Chauds'],['terrain','Terrain'],...(S.lastBatch?.length?[['batch','Dernier ajout']]:[]),...([...S.P.values()].some(p=>p.rne?.status==='a_verifier')?[['rneko','Registre à confirmer']]:[]),...STATUTS.slice(0,6).map(s=>[s.k,s.l]),['ko',ST.ko.l]];
   el.innerHTML=`<div class="list-head"><div class="lh-acts lh-compact"><button class="btn btn-g btn-s" data-act="importopen" title="Colle une liste de sociétés, des notes ou des SIRET">＋ Coller une liste</button><button class="btn btn-g btn-s" data-act="fimpopen" title="Importer un fichier Excel, CSV ou PDF">📄 Importer</button><button class="btn btn-g btn-s" data-act="view" data-v="around" title="Entreprises autour de moi">📍</button></div>
-   ${(()=>{const miss=VP().filter(p=>!p.ent?.tel&&(p.ent?.nom||p.ent?.enseigne));const r=S.phoneRun;return r&&!r.end?`<div class="ai" data-s="busy"><span class="spin"></span><span>Recherche des numéros : ${r.done.length}/${r.ids.length} · ${r.found} trouvé${r.found>1?'s':''}</span></div>`:r&&r.end?`<div class="ai"><span>${r.failed?'Le service gratuit OpenStreetMap ne répond pas en ce moment, réessaie plus tard. ':''}${r.found} numéro${r.found>1?'s':''} trouvé${r.found>1?'s':''} sur ${r.ids.length}. Pour les autres : ouvre la fiche, boutons PagesJaunes / Google.</span></div>`:miss.length?`<button class="btn btn-g btn-s" data-act="phoneall">📞 Chercher les numéros manquants (${miss.length})</button>`:''})()}${(()=>{const d=dupGroups2().reduce((t,g)=>t+g.ps.length-1,0);return d?`<button class="btn btn-s" style="background:var(--hot-soft,#fde8e4);color:var(--hot,#c2410c)" data-act="dupopen2">⚠ ${d} doublon${d>1?'s':''} : vérifier et fusionner</button>`:''})()}<h2>Prospects <span>${L.length}${S.q||S.filter!=='all'?' / '+VP().length:''} ${VP().length?`<button class="btn btn-q btn-s" data-act="selmode">${S.selMode?'Terminer':'Sélectionner'}</button>`:''}</span></h2>
+   ${(()=>{const miss=VP().filter(p=>!p.ent?.tel&&(p.ent?.nom||p.ent?.enseigne));const r=S.phoneRun;return r&&!r.end?`<div class="ai" data-s="busy"><span class="spin"></span><span>Recherche des numéros : ${r.done.length}/${r.ids.length} · ${r.found} trouvé${r.found>1?'s':''}</span></div>`:r&&r.end?`<div class="ai"><span>${r.failed?'Le service gratuit OpenStreetMap ne répond pas en ce moment, réessaie plus tard. ':''}${r.found} numéro${r.found>1?'s':''} trouvé${r.found>1?'s':''} sur ${r.ids.length}. Pour les autres : ouvre la fiche, boutons PagesJaunes / Google.</span></div>`:miss.length?`<button class="btn btn-g btn-s" data-act="phoneall">📞 Chercher les numéros manquants (${miss.length})</button>`:''})()}${(()=>{const d=dupGroups2().reduce((t,g)=>t+g.ps.length-1,0);return d?`<button class="btn btn-s" style="background:var(--hot-soft,#fde8e4);color:var(--hot,#c2410c)" data-act="dupopen2">⚠ ${d} doublon${d>1?'s':''} : vérifier et fusionner</button>`:''})()}<h2>${JOB()?'Entreprises':'Prospects'} <span>${L.length}${S.q||S.filter!=='all'?' / '+VP().length:''} ${VP().length?`<button class="btn btn-q btn-s" data-act="selmode">${S.selMode?'Terminer':'Sélectionner'}</button>`:''}</span></h2>
    ${S.selMode?`<div class="selbar"><button class="btn btn-g btn-s" data-act="pickall">Tout sélectionner (${L.length})</button><button class="btn btn-q btn-s" data-act="picknone">Aucune</button>
      ${S.picked.size?(S.confirmBulk?`<button class="btn btn-s" style="background:var(--bad);color:#fff" data-act="bulkdel">Confirmer : supprimer ${S.picked.size} fiche${S.picked.size>1?'s':''}</button><button class="btn btn-q btn-s" data-act="bulkno">Annuler</button>`:`<button class="btn btn-s" style="background:var(--bad);color:#fff" data-act="bulkask">Supprimer ${S.picked.size} fiche${S.picked.size>1?'s':''}</button>`):'<span class="lbl">Coche les fiches à supprimer</span>'}</div>`:''}
    <div class="filters">${F.filter(([k])=>['all','due','todo','retry','chaud','batch','rneko','terrain'].includes(k)).map(([k,l])=>`<button class="fchip" data-act="filter" data-v="${k}" aria-pressed="${S.filter===k}">${esc(l)}</button>`).join('')}<select class="fsel${STATUTS.some(x=>x.k===S.filter)?' on':''}" id="fstat" aria-label="Filtrer par statut"><option value="">Statut…</option>${STATUTS.map(x=>`<option value="${x.k}" ${S.filter===x.k?'selected':''}>${esc(x.l)} (${VP().filter(p=>p.statut===x.k).length})</option>`).join('')}</select></div></div>
    ${regSugHtml()}${S.grpF?`<div class="grpbar"><b>◆ ${esc(S.grpF)}</b><span>${L.length} fiche${L.length>1?'s':''}</span><button class="btn btn-q btn-s" data-act="grpclear">✕ Tout afficher</button></div>`:''}
    <div class="rows">${L.length?(S.filter==='all'&&!S.q&&!S.selMode&&!S.grpF?groupedRows(L):moreRows(L,'flat'))
-   :VP().length?`<div class="empty">Aucun prospect ne correspond.<button class="btn btn-g btn-s" data-act="filter" data-v="all">Effacer les filtres</button></div>`:emptyStart()}</div>`;
+   :VP().length?`<div class="empty">${JOB()?'Aucune entreprise ne correspond.':'Aucun prospect ne correspond.'}<button class="btn btn-g btn-s" data-act="filter" data-v="all">Effacer les filtres</button></div>`:emptyStart()}</div>`;
 }
 
 /* ================= Fiche ================= */
@@ -617,26 +747,26 @@ function ringSvg(v){const r=25,c=2*Math.PI*r;return `<svg viewBox="0 0 58 58"><c
 function renderFiche(){renderFiche0();const b=$('.stsel [aria-pressed="true"]');if(b){const r=b.parentElement;r.scrollLeft=Math.max(0,b.offsetLeft-r.offsetLeft-40)}}
 function renderFiche0(){
   const el=$('#fiche');if(!el)return;const p=cur();
-  if(!p){el.innerHTML=`<div class="placeholder"><div><h3>Choisis un prospect</h3><span>ou crée-en un nouveau. Raccourcis : <kbd>N</kbd> nouveau, <kbd>J</kbd>/<kbd>K</kbd> suivant/précédent, <kbd>/</kbd> recherche, <kbd>?</kbd> aide.</span><button class="btn btn-p" data-act="new">+ Nouveau prospect</button></div></div>`;return}
-  const q=qualif(p),ex=excluded(p);const sub=[p.ent?.secteur,[p.ent?.cp,p.ent?.ville].filter(Boolean).join(' '),p.ent?.effectif&&p.ent.effectif+' sal. sur ce site'].filter(Boolean);
+  if(!p){el.innerHTML=JOB()?`<div class="placeholder"><div><h3>Choisis une entreprise</h3><span>ou ajoutes-en une : tape son nom, la fiche se remplit depuis le registre officiel.</span><button class="btn btn-p" data-act="new">+ Nouvelle entreprise</button></div></div>`:`<div class="placeholder"><div><h3>Choisis un prospect</h3><span>ou crée-en un nouveau. Raccourcis : <kbd>N</kbd> nouveau, <kbd>J</kbd>/<kbd>K</kbd> suivant/précédent, <kbd>/</kbd> recherche, <kbd>?</kbd> aide.</span><button class="btn btn-p" data-act="new">+ Nouveau prospect</button></div></div>`;return}
+  const q=qualif(p),ex=JOB()?'':excluded(p);const sub=[p.ent?.secteur,[p.ent?.cp,p.ent?.ville].filter(Boolean).join(' '),p.ent?.effectif&&p.ent.effectif+' sal. sur ce site'].filter(Boolean);
   el.innerHTML=`<div class="fiche">
-   ${S.mode==='terrain'?`<div><button class="back" data-act="back">← Prospects</button></div>`:''}
+   ${S.mode==='terrain'?`<div><button class="back" data-act="back">← ${JOB()?'Entreprises':'Prospects'}</button></div>`:''}${JOB()?`<div class="job-band">🎯 Recherche d’emploi · 🔒 fiche visible par toi seul</div>`:''}
    <div class="fhead">${(()=>{const L=linkedOf(p);if(!L.length)return'';return `<div class="linkbar">🔗 Même entreprise que ${L.slice(0,3).map(({q,why})=>`<button class="lnk" data-act="golink" data-id="${q.id}" title="${esc(why)}">« ${esc(displayName(q))} »${wsOf(q)!==wsOf(p)?' · espace '+esc((wsList().find(w=>w.id===wsOf(q))||{name:'?'}).name):''}</button>`).join(', ')} : infos entreprise et contacts partagés automatiquement · statut, notes et rappels restent séparés</div>`})()}${p._owner&&p._owner!==USER?.id?`<div class="ownbar">👁 Fiche de <b>${esc(memberName(p._owner))}</b> · tes modifications sont enregistrées sur sa fiche</div>`:''}
     <div class="fhead-top"><div class="fname"><input id="f-ent-nom" data-k="ent.nom" value="${esc(p.ent?.nom||'')}" placeholder="Tape le nom : suggestions du registre" autocomplete="off">
       <div class="fmeta" id="fmeta">${fmetaHtml(p,sub)}</div></div>
       <div class="ring" title="Qualification de la fiche">${ringSvg(q)}<b class="num" id="ringv">${q}%</b><small>qualifiée</small></div></div>
     <div class="fbar"><div class="stsel">${STATUTS.map(s=>`<button data-act="statut" data-v="${s.k}" aria-pressed="${p.statut===s.k}" ${p.statut===s.k?`class="st-${s.k}" style="--c:${s.c}"`:''}>${esc(s.l)}</button>`).join('')}</div>
      <div class="temp" role="group" aria-label="Température">${TEMPS.map(t=>`<button data-act="temp" data-v="${t.k}" aria-pressed="${p.temperature===t.k}">${t.l}</button>`).join('')}</div></div>
-    ${untreated(p)?(()=>{const r=prio(p);return `<div class="prio-line"><span class="prio" data-l="${prioLvl(r.s)}">${r.s}</span><span><b>Priorité ${r.s}/100</b> · ${esc(r.why.join(' · '))}</span></div>`})():''}
+    ${untreated(p)&&!JOB()?(()=>{const r=prio(p);return `<div class="prio-line"><span class="prio" data-l="${prioLvl(r.s)}">${r.s}</span><span><b>Priorité ${r.s}/100</b> · ${esc(r.why.join(' · '))}</span></div>`})():''}
     ${ex?`<div class="warnbox"><b>Hors cible ?</b><span>${esc(ex)}</span></div>`:''}
     ${(()=>{const d=dupOf(p.ent?.siret||p.ent?.siren,p.id);return d?`<div class="warnbox"><b>Doublon</b><span>Ce SIRET est déjà dans la fiche « ${esc(displayName(d))} ».</span><button class="btn btn-p btn-s" data-act="dupopen">Fusionner dans la fiche existante</button></div>`:''})()}
-    ${S.mode==='terrain'?(()=>{const d=lsGet('radar-draft-'+p.id,'');const n=(p.journal||[]).length;return `<button class="qnote" data-act="sheet"><span class="qn-t">📝 Notes rapides${n?` <small>· ${n} note${n>1?'s':''} déjà enregistrée${n>1?'s':''}</small>`:''}</span><span class="qn-d">${d?'Brouillon : '+esc(d.slice(0,90))+(d.length>90?'…':''):'Tape ou dicte tes notes en vrac (« dg mr martin, 12 postes, canon fin 06/27, rapl jeudi 14h ») : tout se range tout seul dans la fiche.'}</span><span class="qn-b">Écrire / analyser →</span></button>`})():''}
+    ${S.mode==='terrain'?(()=>{const d=lsGet('radar-draft-'+p.id,'');const n=(p.journal||[]).length;return `<button class="qnote" data-act="sheet"><span class="qn-t">📝 Notes rapides${n?` <small>· ${n} note${n>1?'s':''} déjà enregistrée${n>1?'s':''}</small>`:''}</span><span class="qn-d">${d?'Brouillon : '+esc(d.slice(0,90))+(d.length>90?'…':''):JOB()?'Tape tes notes en vrac (« vu la RH mme durand, poste ingé d’affaires en CDI, envoyer CV, relance mardi ») : tout se range tout seul.':'Tape ou dicte tes notes en vrac (« dg mr martin, 12 postes, canon fin 06/27, rapl jeudi 14h ») : tout se range tout seul dans la fiche.'}</span><span class="qn-b">Écrire / analyser →</span></button>`})():''}
     ${phoneBox(p)}
    </div>
    <div class="tabs" role="tablist" id="tabs">${tabsHtml(p)}</div>
    <div id="tabbody">${tabBody(p)}</div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;padding-top:6px">
-     <button class="btn btn-g btn-s" data-act="tab" data-v="cr">Voir le compte rendu</button><button class="btn btn-g btn-s" data-act="copycr">Copier le compte rendu</button>
+     ${JOB()?'':`<button class="btn btn-g btn-s" data-act="tab" data-v="cr">Voir le compte rendu</button><button class="btn btn-g btn-s" data-act="copycr">Copier le compte rendu</button>`}
      ${S.confirmDel?`<button class="btn btn-s" style="background:var(--bad);color:#fff" data-act="del2">Confirmer la suppression</button><button class="btn btn-q btn-s" data-act="del0">Annuler</button>`:`<button class="btn btn-q btn-s" data-act="del">Supprimer la fiche</button>`}
    </div>
   </div>
@@ -650,8 +780,8 @@ function refreshMeta(){const p=cur();if(!p)return;const m=$('#fmeta');if(m)m.inn
   const q=qualif(p),r=$('.ring');if(r){r.querySelector('svg').outerHTML=ringSvg(q);$('#ringv').textContent=q+'%'}}
 function tabBody(p){const t=TABS.find(x=>x.id===S.tab)||TABS[0];
   if(t.id==='contacts')return contactsHtml(p);if(t.id==='suivi')return suiviHtml(p);if(t.id==='cr')return crHtml(p);
-  if(t.id==='ent'&&/^\d{9}$/.test(sirenOf(p))&&!(p.cpl?.at&&p.cpl.v===2&&p.cpl.siren===sirenOf(p)&&p.cpl.at>iso(addDays(today(),-30))))setTimeout(()=>enrichSoon(p),0);
-  return `${t.id==='ent'?briefHtml(p)+identHtml(p)+voisHtml(p):''}<div class="panel"><div class="grid">${gridHtml(p,t)}</div>${t.id==='ent'?sourcesHtml(p):''}</div>`}
+  if(t.id==='ent'&&!JOB()&&/^\d{9}$/.test(sirenOf(p))&&!(p.cpl?.at&&p.cpl.v===2&&p.cpl.siren===sirenOf(p)&&p.cpl.at>iso(addDays(today(),-30))))setTimeout(()=>enrichSoon(p),0);
+  return `${t.id==='ent'?(JOB()?identHtml(p):briefHtml(p)+identHtml(p)+voisHtml(p)):''}${t.id==='cand'?jobCandHead(p):''}<div class="panel"><div class="grid">${gridHtml(p,t)}</div>${t.id==='ent'?sourcesHtml(p):''}</div>`}
 function gridHtml(p,t){let sec='',shown='',out='',n=0;
   for(const f of t.fields){if(f.sec)sec=f.sec;if(f.k==='ent.nom'||f.hidden||(f.reg&&!filled(getP(p,f.k))))continue;
     if(sec!==shown){if(n&&sec)out+=`<div class="gsec">${esc(sec)}</div>`;shown=sec}
@@ -677,7 +807,7 @@ function fieldHtml(f,path,v,def,p){
   let extra=est;
   if(f.k==='ent.siret'&&v){const d=String(v).replace(/\D/g,'');extra=d.length===14&&luhn(d)?'<em>✓ valide</em>':'<em class="bad">à vérifier</em>'}
   if(f.t==='area')return `<div class="f${span}"><label for="${id}">${esc(f.l)}</label><textarea class="in" id="${id}" data-k="${path}" data-def="${dk}" placeholder="${esc(f.ph||'')}">${esc(v||'')}</textarea></div>`;
-  const type=f.t==='num'?'number':f.t==='month'?'month':f.t==='email'?'email':f.t==='tel'?'tel':'text';
+  const type=f.t==='num'?'number':f.t==='date'?'date':f.t==='month'?'month':f.t==='email'?'email':f.t==='tel'?'tel':'text';
   if(f.k==='ent.tva'&&v)extra+=' <button class="lnk" data-act="copyv" data-v="'+esc(v)+'">copier</button>';
   const val=f.t==='tel'?fmtTel(v||''):f.t==='mono'&&/siret|siren/.test(f.k)?fmtSiret(v||''):(v??'');
   const inp=`<input class="in${f.t==='mono'||f.t==='tel'?' mono':''}" id="${id}" type="${type}" ${f.t==='num'?'inputmode="numeric" min="0"':''} data-k="${path}" data-def="${dk}" value="${esc(val)}" placeholder="${esc(f.ph||'')}" autocomplete="off">`;
@@ -721,7 +851,7 @@ function identHtml(p){
      <a href="https://www.google.com/search?q=${qn}" target="_blank" rel="noopener">Google</a></div>`:''}
   </div>`}
 function contactsHtml(p){const cs=p.contacts||[];
-  return `<div style="display:flex;flex-direction:column;gap:12px">${cs.map((c,i)=>`<div class="contact"><div class="contact-h"><b>${esc([c.civ,c.prenom,c.nom].filter(Boolean).join(' ')||'Nouveau contact')}</b><span style="display:flex;gap:6px;align-items:center">${c.decideur==='Oui'?'<span class="badge-dec">Décideur</span>':''}<button class="btn btn-q btn-s" data-act="delc" data-i="${i}">Retirer</button></span></div>
+  return `<div style="display:flex;flex-direction:column;gap:12px">${JOB()?jobPeopleHtml(p):''}${cs.map((c,i)=>`<div class="contact"><div class="contact-h"><b>${esc([c.civ,c.prenom,c.nom].filter(Boolean).join(' ')||'Nouveau contact')}</b><span style="display:flex;gap:6px;align-items:center">${c.decideur==='Oui'?`<span class="badge-dec">${JOB()?'Décide du recrutement':'Décideur'}</span>`:''}<button class="btn btn-q btn-s" data-act="delc" data-i="${i}">Retirer</button></span></div>
    <div class="grid">${CFIELDS.map(f=>fieldHtml(f,`contacts.${i}.${f.k}`,c[f.k],'c.'+f.k)).join('')}</div></div>`).join('')}
    <button class="btn btn-g" data-act="addc" style="align-self:flex-start">+ Ajouter un contact</button></div>`}
 function suiviHtml(p){
@@ -735,17 +865,36 @@ function suiviHtml(p){
      <div class="f"><label for="na-date">Date</label><input class="in" type="date" id="na-date" value="${esc(na.date)}"></div>
      <div class="f"><label for="na-heure">Heure</label><input class="in" type="time" id="na-heure" value="${esc(na.heure)}"></div>
      <div class="quick span-2">${[['Demain',1],['+2 j',2],['+1 sem.',5],['+2 sem.',10],['+1 mois',21]].map(([l,n])=>`<button class="chip" data-act="naquick" data-v="${n}">${l}</button>`).join('')}</div>
-     <div class="f span-2"><label for="na-note">Note</label><input class="in" id="na-note" placeholder="ex. demander la DAF, envoyer plaquette impression" value="${esc(na.note)}"></div>
+     <div class="f span-2"><label for="na-note">Note</label><input class="in" id="na-note" placeholder="${JOB()?'ex. envoyer CV + lettre, relancer la RH':'ex. demander la DAF, envoyer plaquette impression'}" value="${esc(na.note)}"></div>
      <button class="btn btn-p span-2" data-act="addact">Ajouter l'action</button></div>
    </div>
-   <div class="panel"><h3 class="sec-t">Source</h3>${chipsHtml({t:'single',o:['Téléphone','Terrain','LinkedIn','Recommandation','Salon']},'source',{tel:'Téléphone',terrain:'Terrain',linkedin:'LinkedIn'}[p.source]||p.source,'source')}</div>
+   <div class="panel"${JOB()?' hidden':''}><h3 class="sec-t">Source</h3>${chipsHtml({t:'single',o:['Téléphone','Terrain','LinkedIn','Recommandation','Salon']},'source',{tel:'Téléphone',terrain:'Terrain',linkedin:'LinkedIn'}[p.source]||p.source,'source')}</div>
    <div class="panel"><h3 class="sec-t">Historique <span class="lbl">${j.length} entrée(s)</span></h3>
     ${j.length?`<div class="tl">${j.map((e,ix)=>`${ix===0||e.date.slice(0,10)!==j[ix-1].date.slice(0,10)?`<div class="tl-day">${esc(dayLabel(e.date))}<small>${esc(statTxt(dayStats(j.filter(x=>x.date.slice(0,10)===e.date.slice(0,10)).map(x=>({j:x})))))}</small></div>`:''}<div class="tl-i" data-c="${e.canal}"><div class="tl-h"><b>${esc(e.issue||(e.canal==='note'?'Note':e.canal==='tel'?'Appel':'Visite'))}</b><span>${esc(fmtDate(e.date.slice(0,10)))} ${esc(e.date.slice(11,16))}</span>${e.duree?`<span class="mono">${esc(e.duree)}</span>`:''}${e.canal==='tel'?'<span>📞</span>':e.canal==='terrain'?'<span>📍</span>':''}</div>${e.texte?(()=>{const L=jLines(e);return `${L.length?`<ul class="tl-clean">${L.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<details class="tl-raw"><summary>Note brute</summary><div class="tl-x">${esc(e.texte)}</div></details>`})():''}</div>`).join('')}</div>`:`<span style="color:var(--ink-3);font-size:13px">Les notes et issues d'appel ou de visite s'ajoutent ici automatiquement.</span>`}
    </div></div>`}
 
+
+/* ================= Recherche d'emploi : liens utiles (offres, personnes, actus) ================= */
+const urlOk=u=>/^https?:\/\//i.test(String(u||'').trim())?String(u).trim():/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(String(u||'').trim())?'https://'+String(u).trim():'';
+function jobLinks(p){const nm=p.ent?.enseigne||p.ent?.nom||'';const q=encodeURIComponent(nm);const v=encodeURIComponent(p.ent?.ville||'');const L=[];
+  const off=urlOk(p.cand?.offre),car=urlOk(p.ent?.carrieres),site=urlOk(p.ent?.site),li=urlOk(p.ent?.linkedin);
+  if(off)L.push(['📄 L’offre',off]);if(car)L.push(['💼 Page carrières',car]);if(site)L.push(['🌐 Site',site]);if(li)L.push(['in Page LinkedIn',li]);
+  if(nm){L.push(['🔎 Offres LinkedIn',`https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent((p.cand?.poste?p.cand.poste+' ':'')+nm)}`],
+    ['🔎 Indeed',`https://fr.indeed.com/jobs?q=${q}&l=${v}`],['🔎 Welcome to the Jungle',`https://www.welcometothejungle.com/fr/jobs?query=${q}`],['🔎 APEC',`https://www.apec.fr/candidat/recherche-emploi.html/emploi?motsCles=${q}`],
+    ['📰 Actualités',`https://www.google.com/search?tbm=nws&q=${encodeURIComponent('"'+nm+'"')}`],['⭐ Avis salariés',`https://www.google.com/search?q=${encodeURIComponent(nm+' avis salariés glassdoor indeed')}`])}
+  return L}
+function jobCandHead(p){const L=jobLinks(p);const cv=p.cand?.envoi;
+  return `<div class="ident job-head"><h3>🎯 Ma candidature${p.cand?.poste?' · '+esc(p.cand.poste):''}</h3>
+   <p>${cv?`Candidature envoyée le ${esc(longDate(jDate(cv),false))}.`:'Pas encore de candidature envoyée.'} Prépare le mail, programme la relance, garde ici l’offre et tes notes d’entretien.</p>
+   <div class="ident-row"><button class="btn btn-p btn-s" data-act="mailopen" data-id="${p.id}" data-v="${cv?'relance':p.cand?.offre?'offre':'cand'}">✉️ ${cv?'Mail de relance':'Mail de candidature'}</button><button class="btn btn-g btn-s" data-act="jobrel" data-v="5">⏰ Relance dans 1 semaine</button><button class="btn btn-g btn-s" data-act="tab" data-v="contacts">👤 Contacts</button></div>
+   ${L.length?`<div class="links"><span class="lbl" style="align-self:center">Ouvrir :</span>${L.map(([l,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join('')}</div>`:''}</div>`}
+function jobPeopleHtml(p){const nm=p.ent?.enseigne||p.ent?.nom||'';if(!nm)return'';const k=t=>`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(nm+' '+t)}`;
+  return `<div class="ident job-head"><h3>👤 Trouver les bonnes personnes</h3><p>Le recruteur, le manager commercial ou un ancien de ton école : cherche-les sur LinkedIn puis ajoute-les ici (nom, fonction, mail, LinkedIn).</p>
+   <div class="links"><a href="${k('recrutement RH')}" target="_blank" rel="noopener">RH / recrutement</a><a href="${k('directeur commercial')}" target="_blank" rel="noopener">Directeur commercial</a><a href="${k('ingénieur d’affaires')}" target="_blank" rel="noopener">Ingénieurs d’affaires</a><a href="${k('Euridis')}" target="_blank" rel="noopener">Anciens Euridis</a><a href="${k('')}" target="_blank" rel="noopener">Tous les salariés</a></div></div>`}
+
 /* ================= Panneau notes / appel ================= */
 function notesHtml(p){
-  if(!p)return `<div class="np"><div class="np-h"><h2>Notes</h2></div><div style="color:var(--ink-3);font-size:13px">Ouvre une fiche pour prendre des notes. L'analyse range automatiquement chaque info dans le bon onglet.</div>${S.mode==='poste'?`<button class="btn btn-p" data-act="session">Lancer la session d'appels</button>`:''}</div>`;
+  if(!p)return `<div class="np"><div class="np-h"><h2>Notes</h2></div><div style="color:var(--ink-3);font-size:13px">${JOB()?'Ouvre une fiche entreprise pour prendre des notes : contacts, poste, dates de relance et d’entretien sont rangés automatiquement.':'Ouvre une fiche pour prendre des notes. L\'analyse range automatiquement chaque info dans le bon onglet.'}</div>${S.mode==='poste'?`<button class="btn btn-p" data-act="session">Lancer la session d'appels</button>`:''}</div>`;
   const m=S.mode;const c=(p.contacts||[]).find(c=>c.tel||c.mobile)||null;const ph=c?.tel||c?.mobile||'';
   const outs=OUT[m];const draft=lsGet('radar-draft-'+p.id,'');const ses=S.session;
   return `<div class="np">
@@ -753,11 +902,11 @@ function notesHtml(p){
    ${p.ent?.tel?`<div class="std-hero"><span class="lbl">Standard${p.ent.enseigne?' · '+esc(p.ent.enseigne):''}</span><a class="std-num mono" href="tel:${esc(p.ent.tel)}">${esc(fmtTel(p.ent.tel))}</a><button class="btn btn-g btn-s" data-act="copyph" data-v="${esc(p.ent.tel)}">Copier</button>${p.ent.telSource?`<small>${esc(p.ent.telSource)}</small>`:''}</div>`:`<div class="std-hero none"><span class="lbl">Standard</span><span class="std-none">pas de numéro</span>${S.ph?.busy&&S.ph.pid===p.id?`<span class="ph-run" style="padding:4px 8px"><span class="spin"></span>Recherche…</span>`:`<button class="btn btn-g btn-s" data-act="findphone">🔎 Trouver</button>`}</div>`}
    ${(()=>{const cm=S.calMsg;if(!cm||cm.pid!==p.id)return'';const ids=cm.aids||(cm.aid?[cm.aid]:[]);const L=ids.map(id=>p.actions?.find(x=>x.id===id)).filter(a=>a&&!a.fait);if(!L.length)return'';
      const lab=a=>`${a.type} ${fmtDate(a.date)}${a.heure?' à '+a.heure.replace(':','h'):''}`;const all=L.every(a=>a.cal);
-     return `<div class="calmsg"><b>📅 ${L.length>1?L.length+' actions à inscrire dans l’agenda':esc(lab(L[0]))+(all?' envoyé vers Outlook':' à inscrire dans l’agenda')}</b><span>${all?'Si Outlook ne s’est pas ouvert ou que l’événement n’y apparaît pas :':'Un clic par action :'}</span>${L.map(a=>`<div>${L.length>1?`<span class="cal-l">${esc(lab(a))}${a.cal?' ✓':''}</span>`:''}<button class="btn btn-p btn-s" data-act="cal" data-v="m365" data-id="${p.id}" data-a="${a.id}">Outlook web</button><button class="btn btn-g btn-s" data-act="cal" data-v="ics" data-id="${p.id}" data-a="${a.id}">Outlook (application)</button></div>`).join('')}<div><button class="btn btn-q btn-s" data-act="calx">OK</button></div></div>`})()}
+     return `<div class="calmsg"><b>📅 ${L.length>1?L.length+' actions à inscrire dans l’agenda':esc(lab(L[0]))+(all?' envoyé vers Outlook':' à inscrire dans l’agenda')}</b><span>${all?'Si Outlook ne s’est pas ouvert ou que l’événement n’y apparaît pas :':'Un clic par action :'}</span>${L.map(a=>`<div>${L.length>1?`<span class="cal-l">${esc(lab(a))}${a.cal?' ✓':''}</span>`:''}${JOB()?`<button class="btn btn-p btn-s" data-act="cal" data-v="gcal" data-id="${p.id}" data-a="${a.id}">Google Agenda</button><button class="btn btn-g btn-s" data-act="cal" data-v="ics" data-id="${p.id}" data-a="${a.id}">Fichier agenda (.ics)</button>`:`<button class="btn btn-p btn-s" data-act="cal" data-v="m365" data-id="${p.id}" data-a="${a.id}">Outlook web</button><button class="btn btn-g btn-s" data-act="cal" data-v="ics" data-id="${p.id}" data-a="${a.id}">Outlook (application)</button>`}</div>`).join('')}<div><button class="btn btn-q btn-s" data-act="calx">OK</button></div></div>`})()}
    <div class="np-h"><h2>${m==='poste'?'Appel en cours':'📝 Notes rapides · visite'}</h2>${S.sheet?`<button class="btn btn-q" data-act="sheetx">Fermer</button>`:''}</div>
    ${m==='poste'?`<div class="callbar">${ph?`<span class="who">${esc(c?[c.civ,c.prenom,c.nom].filter(Boolean).join(' ')+(c.fonction?' · '+c.fonction:''):'Standard')}</span><span class="ph">${esc(fmtTel(ph))}</span><button class="btn btn-g btn-s" data-act="copyph" data-v="${esc(ph)}">Copier</button><a class="btn btn-g btn-s" href="tel:${esc(String(ph).replace(/\s/g,''))}" style="text-decoration:none">Appeler</a>`:(p.ent?.tel?'':`<span class="links" style="width:100%">${phoneLinks(p)}</span>`)}
      ${S.call&&S.call.id===p.id?`<span class="timer" id="timer">00:00</span><button class="btn btn-q btn-s" data-act="callstop">Stop</button>`:`<button class="btn btn-p btn-s" data-act="callstart" style="margin-left:auto">▶ Chrono</button>`}</div>`:''}
-   <textarea class="in note" id="note-in" spellcheck="true" lang="fr" placeholder="${m==='poste'?'Tape comme tu parles : « dg mr martin, 12 postes, canon en leasing fin 06/27 pas content, av avast, pas de svg, rapl jeudi 14h »':'ex. « vu accueil, gerante mme lopez absente, 8 pers, copieur ricoh, repasser mardi matin »'}">${esc(draft)}</textarea>
+   <textarea class="in note" id="note-in" spellcheck="true" lang="fr" placeholder="${JOB()?(m==='poste'?'Tape comme tu parles : « eu mme durand RH, poste ingé d’affaires CDI ouvert, envoyer CV à durand@societe.fr, relance mardi 10h »':'ex. « vu accueil, RH absente, CV déposé, repasser jeudi matin »'):m==='poste'?'Tape comme tu parles : « dg mr martin, 12 postes, canon en leasing fin 06/27 pas content, av avast, pas de svg, rapl jeudi 14h »':'ex. « vu accueil, gerante mme lopez absente, 8 pers, copieur ricoh, repasser mardi matin »'}">${esc(draft)}</textarea>
    <div class="hint"><span>Abréviations et fautes comprises · <button class="lnk" data-act="actog" title="Corrige accents et fautes de frappe dès l’espace. Retour arrière = annule la correction.">correction auto ${acOn()?'activée':'désactivée'}</button></span>${m==='poste'?'<span><kbd>Ctrl</kbd>+<kbd>Entrée</kbd> analyser</span>':''}</div>
    <button class="btn btn-p" data-act="analyze" ${S.aiBusy?'disabled':''}>${S.aiBusy?'Analyse en cours…':'Analyser et remplir la fiche'}</button>
    ${S.aiMsg||S.aiBusy?`<div class="ai" data-s="${S.aiBusy?'busy':''}">${S.aiBusy?'<span class="spin"></span>':''}<span>${esc(S.aiMsg)}</span></div>`:''}
@@ -768,8 +917,8 @@ function askHtml(){const a=S.ask;const o=OUT[S.mode].find(x=>x.k===a.k);
   return `<div class="ask"><b>${esc(o.l)} : quand ?</b><div class="quick">${(o.k==='rdv'?[['Demain',1],['+2 j',2],['+3 j',3],['+1 sem.',5]]:[['Demain',1],['+2 j',2],['+1 sem.',5],['+1 mois',21]]).map(([l,n])=>`<button class="chip" data-act="askq" data-v="${n}">${l}</button>`).join('')}</div>
    <div class="rowx"><input class="in" type="date" id="ask-date" value="${esc(a.date)}"><input class="in" type="time" id="ask-heure" step="900" value="${esc(a.heure)}"></div>
    <div class="slots">${slotsFor(o.k==='rdv'?60:0).map((s,i,arr)=>`${i&&hm(s)-hm(arr[i-1])>90?'<i></i>':''}<button class="chip${a.heure===s?' on':''}" data-act="askslot" data-v="${s}" aria-pressed="${a.heure===s}">${s.replace(':','h')}</button>`).join('')}</div>
-   <small class="hint">Tes horaires : ${workHours().map(([x,y])=>x.replace(':','h')+'–'+y.replace(':','h')).join(' et ')}${o.k==='rdv'?' · RDV d’1 h':''}</small>
-   ${o.k==='rdv'?`<div class="chips">${['Sur place','Visio','Téléphone','Accompagné'].map(t=>`<button class="chip" data-act="asklieu" data-v="${t}" aria-pressed="${a.lieu===t}">${t}</button>`).join('')}</div>`:''}
+   <small class="hint">Tes horaires : ${workHours().map(([x,y])=>x.replace(':','h')+'–'+y.replace(':','h')).join(' et ')}${o.k==='rdv'?(JOB()?' · entretien d’1 h':' · RDV d’1 h'):''}</small>
+   ${o.k==='rdv'?`<div class="chips">${(JOB()?['Sur place','Visio','Téléphone']:['Sur place','Visio','Téléphone','Accompagné']).map(t=>`<button class="chip" data-act="asklieu" data-v="${t}" aria-pressed="${a.lieu===t}">${t}</button>`).join('')}</div>`:''}
    <div class="rowx"><button class="btn btn-p" data-act="askok">Valider</button><button class="btn btn-g" data-act="askno">Annuler</button></div></div>`}
 function renderNotesOnly(){const p=cur();
   if(S.mode==='poste'){const el=$('#notes');if(el){const keep=$('#note-in')?.value;el.innerHTML=notesHtml(p);if(keep!=null&&$('#note-in')&&p)$('#note-in').value=keep}}
@@ -777,10 +926,11 @@ function renderNotesOnly(){const p=cur();
 function renderLayer(){const L=$('#layer');
   if(S.mode==='terrain'&&S.sheet&&cur()){const keep=$('#note-in')?.value;L.innerHTML=`<div class="sheet-bg" data-act="sheetx"></div><div class="sheet" role="dialog" aria-label="Notes et issue"><div class="grab"></div>${notesHtml(cur())}</div>`;if(keep!=null)$('#note-in').value=keep}
   else if(S.delAcct)L.innerHTML=acctDelHtml();else if(S.ownAcct)L.innerHTML=ownHtml();else if(S.fimpOpen)L.innerHTML=fimpHtml();else if(S.importing)L.innerHTML=importHtml();else if(S.help)L.innerHTML=helpHtml();else if(S.wsMenu)L.innerHTML=wsHtml();else if(S.msHelp)L.innerHTML=msHelpHtml();else if(S.gkHelp)L.innerHTML=gkHelpHtml();else if(S.menu)L.innerHTML=menuHtml();else if(S.exp)L.innerHTML=expHtml();else if(S.mail)L.innerHTML=mailHtml();else if(S.dupUi)L.innerHTML=dupHtml();else L.innerHTML=''}
-function applyWs(){const w=curWs();const r=document.documentElement;
+function applyWs(){applyDomain();const w=curWs();const r=document.documentElement;
   if(w.c){r.style.setProperty('--accent',w.c);r.style.setProperty('--accent-2',w.c);r.style.setProperty('--accent-soft',`color-mix(in srgb, ${w.c} 16%, var(--surface, #fff))`)}else['--accent','--accent-2','--accent-soft'].forEach(k=>r.style.removeProperty(k));
   const sm=$('.brand small');if(sm)sm.innerHTML=`<button class="ws-btn" data-act="wsmenu" title="Changer d’espace de travail">${esc(w.name)} <span aria-hidden="true">▾</span></button>`;
-  document.body.dataset.ws=w.id;document.title=`Radar · ${w.name}`}
+  document.body.dataset.ws=w.id;document.body.classList.toggle('job',JOB());document.title=`Radar · ${w.name}`;
+  const pe=$('.tabbar .plus em');if(pe)pe.textContent=JOB()?'Ajouter':'Visite';for(const b of $$('[data-act="view"][data-v="list"]')){const t=[...b.childNodes].reverse().find(n=>n.nodeType===3&&n.textContent.trim());if(t)t.textContent=JOB()?'Entreprises':'Prospects'}}
 function wsCount(id){let n=0;for(const p of S.P.values())if(wsOf(p)===id&&(!p._owner||p._owner===USER?.id))n++;return n}
 function wsHtml(){const L=wsList(),c=curWs();const ed=S.wsEdit;
  return `<div class="modal" data-act="wsx"><div class="wsm"><h2>Espaces de travail</h2>
@@ -791,7 +941,7 @@ function wsHtml(){const L=wsList(),c=curWs();const ed=S.wsEdit;
     <div class="ident-row"><button class="btn btn-p" data-act="wssave">${ed.id?'Enregistrer':'Créer l’espace'}</button><button class="btn btn-g" data-act="wscancel">Annuler</button></div></div>`
    :`<button class="btn btn-p" data-act="wsnew">+ Nouvel espace</button>`}
   <div class="ident-row" style="justify-content:flex-end"><button class="btn btn-g" data-act="wsx">Fermer</button></div></div></div>`}
-function wsSwitch(id){if(!wsList().some(w=>w.id===id))return;S.ws=id;lsSet(LK()+'-ws',id);S.sel=null;S.filter='all';S.q='';if($('#q'))$('#q').value='';S.session=null;S.wsMenu=false;S.wsEdit=null;applyWs();renderLayer();render();toast(`Espace « ${curWs().name} »`)}
+function wsSwitch(id){if(!wsList().some(w=>w.id===id))return;if(S.job){S.job=false;lsSet(LK()+'-job',false)}S.ws=id;lsSet(LK()+'-ws',id);S.sel=null;S.filter='all';S.q='';if($('#q'))$('#q').value='';S.session=null;S.wsMenu=false;S.wsEdit=null;applyWs();renderLayer();render();toast(`Espace « ${curWs().name} »`)}
 function msHelpHtml(){const ru=msRedirect();const mail=`Bonjour,\n\nPour gagner du temps en prospection, j’utilise une petite application (Radar) qui inscrit mes rendez-vous et rappels directement dans mon agenda Outlook.\nPeux-tu accorder le consentement administrateur à l’application « Radar » (ID d’application : ${S.settings.msClientId||'à compléter'}) ?\nElle demande uniquement la permission Microsoft Graph déléguée « Calendars.ReadWrite » (lire et écrire dans mon propre calendrier), rien d’autre.\n\nMerci !\nElouan`;
  return `<div class="modal" data-act="mshx"><div class="gk"><h2>Connecter Radar à ton agenda Outlook</h2>
  <p class="fsub">À faire une seule fois. Ensuite, chaque RDV pris et chaque rappel demandé s’inscrit directement dans ton agenda, sans fenêtre à valider.</p>
@@ -840,9 +990,10 @@ function helpHtml(){return `<div class="modal" data-act="closem"><div><h2>Raccou
  <button class="btn btn-g" data-act="closem">Fermer</button></div></div>`}
 function menuHtml(){const other=S.mode==='poste'?['mobile.html','Radar Terrain (téléphone)']:['pc.html','Radar Poste (PC)'];
  return `<div class="modal" data-act="closem"><div><h2>Options</h2>
- ${isAdmin()?teamHtml():''}
+ ${isAdmin()&&!JOB()?teamHtml():''}
+ ${S.role==='owner'?`<button class="btn ${JOB()?'btn-g':'btn-p'}" data-act="jobtoggle">${JOB()?'← Revenir à la prospection':'🎯 Recherche d’emploi (visible par toi seul)'}</button>`:''}
  ${USER?`<div class="acct"><span>Connecté : <b>${esc(USER.email)}</b>${isAdmin()?` · <span class="tag-adm">${S.role==='owner'?'Admin principal':'Admin'}</span>`:''}</span><button class="btn btn-q btn-s" data-act="logout">Se déconnecter</button></div>`:`<div class="acct"><span>${SB?'Non connecté':'Synchronisation non configurée : les fiches restent sur cet appareil.'}</span></div>`}
- <div class="f"><label for="obj">Objectif RDV par mois</label><input class="in" id="obj" type="number" min="1" value="${S.settings.objectif||20}"></div>
+ <div class="f"><label for="obj">${JOB()?'Objectif d’entretiens par mois':'Objectif RDV par mois'}</label><input class="in" id="obj" type="number" min="1" value="${JOB()?S.settings.jobObj||4:S.settings.objectif||20}"></div>
  <div class="f"><span class="lab">Recherche de numéros</span>
   <label for="g-key" style="text-transform:none;letter-spacing:0;font-weight:600">Clé Google Places (facultatif : Radar cherche déjà gratuitement dans Overture Maps et OpenStreetMap)</label><input class="in mono" id="g-key" placeholder="AIza…" value="${esc(S.settings.gKey||'')}" autocomplete="off">
   <small class="hint">1 000 recherches gratuites / mois. Créer la clé : console.cloud.google.com → activer « Places API (New) » → Identifiants → Clé API (à restreindre à ton site). Un compte de facturation Google est demandé.</small>
@@ -890,7 +1041,9 @@ function setField(path,v){const p=cur();if(!p)return;markManual(p,path);if(path=
   touch(p);refreshMeta()}
 
 const ACT={
- view:b=>{S.view=b.dataset.v;if(S.mode==='terrain'&&S.view==='list')S.sel=null;S.sheet=false;render()},
+ jobtoggle:()=>jobToggle(),
+ jobrel:b=>{const p=cur();if(!p)return;const d=iso(bizDays(today(),+b.dataset.v||5));if(addAction(p,{type:'Relance',date:d,heure:'',note:p.cand?.poste?'Relancer la candidature : '+p.cand.poste:'Relancer la candidature'})){touch(p);renderFiche();renderList();toast(`Relance prévue ${fmtDate(d)}`)}else toast('Une relance est déjà prévue ce jour-là')},
+ view:b=>{if(JOB()&&b.dataset.v==='team')return;S.view=b.dataset.v;if(S.mode==='terrain'&&S.view==='list')S.sel=null;S.sheet=false;render()},
  new:()=>newProspect(),
  open:b=>openFiche(b.dataset.id,b.dataset.tab),
  selmode:()=>{S.selMode=!S.selMode;S.picked=new Set();S.confirmBulk=false;if(S.mode==='terrain')S.sel=null;renderList()},
@@ -1064,7 +1217,7 @@ const ACT={
   saveLocal();S.delAcct=null;render();toast(`Compte ${m?.email||''} supprimé${n?` · ${n} fiche${n>1?'s':''} ${d.keep?'récupérée'+(n>1?'s':''):'supprimée'+(n>1?'s':'')}`:''}`)},
  calx:()=>{S.calMsg=null;renderNotesOnly()},
  cal:b=>{const p=S.P.get(b.dataset.id);const a=p?.actions?.find(x=>x.id===b.dataset.a);if(a)addToCal(p,a,b.dataset.v)},
- closem:(b,e)=>{if(e.target!==b&&!b.matches('button'))return;const tk=$('#tt-key');if(tk&&S.menu&&tk.value.trim()!==(S.settings.tomtomKey||'')){S.settings.tomtomKey=tk.value.trim();saveSettings()}for(const [id,k] of [['g-key','gKey'],['here-key','hereKey']]){const el=$('#'+id);if(el&&S.menu&&el.value.trim()!==(S.settings[k]||'')){S.settings[k]=el.value.trim();saveSettings()}}const ca=$('#cal-auto');if(ca&&S.menu&&ca.checked!==(S.settings.calAuto!==false)){S.settings.calAuto=ca.checked;saveSettings()}const cr2=$('#cal-rappel');if(cr2&&S.menu&&cr2.checked!==(S.settings.calRappel!==false)){S.settings.calRappel=cr2.checked;saveSettings()}const o=$('#obj');if(o&&S.menu){const n=parseInt(o.value);if(n>0&&n!==S.settings.objectif){S.settings.objectif=n;saveSettings();if(S.view==='today')renderToday()}}if(S.menu&&$('#wh-0a')){const h=[0,1].map(i=>[$('#wh-'+i+'a')?.value,$('#wh-'+i+'b')?.value]).filter(x=>x[0]&&x[1]&&hm(x[0])<hm(x[1]));if(h.length&&JSON.stringify(h)!==JSON.stringify(workHours())){S.settings.hours=h;saveSettings()}}
+ closem:(b,e)=>{if(e.target!==b&&!b.matches('button'))return;const tk=$('#tt-key');if(tk&&S.menu&&tk.value.trim()!==(S.settings.tomtomKey||'')){S.settings.tomtomKey=tk.value.trim();saveSettings()}for(const [id,k] of [['g-key','gKey'],['here-key','hereKey']]){const el=$('#'+id);if(el&&S.menu&&el.value.trim()!==(S.settings[k]||'')){S.settings[k]=el.value.trim();saveSettings()}}const ca=$('#cal-auto');if(ca&&S.menu&&ca.checked!==(S.settings.calAuto!==false)){S.settings.calAuto=ca.checked;saveSettings()}const cr2=$('#cal-rappel');if(cr2&&S.menu&&cr2.checked!==(S.settings.calRappel!==false)){S.settings.calRappel=cr2.checked;saveSettings()}const o=$('#obj');if(o&&S.menu){const n=parseInt(o.value);const ok=JOB()?'jobObj':'objectif';if(n>0&&n!==S.settings[ok]){S.settings[ok]=n;saveSettings();if(S.view==='today')renderToday()}}if(S.menu&&$('#wh-0a')){const h=[0,1].map(i=>[$('#wh-'+i+'a')?.value,$('#wh-'+i+'b')?.value]).filter(x=>x[0]&&x[1]&&hm(x[0])<hm(x[1]));if(h.length&&JSON.stringify(h)!==JSON.stringify(workHours())){S.settings.hours=h;saveSettings()}}
   S.menu=false;S.help=false;S.importing=false;S.fimpOpen=false;renderLayer()},
  fimpopen:()=>{S.menu=false;S.importing=false;S.fimpOpen=true;if(S.fimp?.run?.end)S.fimp=null;renderLayer()},
  fimpsrc:b=>{S.fimp.src=b.dataset.v;renderLayer()},
@@ -1394,10 +1547,38 @@ function markFlash(paths){for(const k of paths){S.flash.add(k);const top=k.split
 function flashApply(){for(const k of S.flash){if(k.startsWith('tab:'))continue;const el=$(`[data-k="${CSS.escape(k)}"]`);if(el){el.classList.remove('flash-f');void el.offsetWidth;el.classList.add('flash-f')}}}
 function describe(changed){const fields=changed.filter(k=>k!=='actions'&&k!=='statut'&&k!=='temperature').length;const parts=[];if(fields)parts.push(`${fields} champ${fields>1?'s':''}`);if(changed.includes('actions'))parts.push('action planifiée');if(changed.includes('statut'))parts.push('statut');return parts.join(' · ')}
 
+
+/* Recherche d'emploi : ce que la note dit du poste, de la candidature et des recruteurs */
+const JOB_FN=[[/\b(drh|rh|ressources humaines)\b/,'Resp. RH'],[/\b(recrut\w*|talent acquisition|charg[ée]e? de recrutement)\b/,'Chargé(e) de recrutement'],[/\b(cabinet|chasseur|headhunter)\b/,'Cabinet de recrutement'],[/\b(directeur commercial|directrice commerciale|dir\.? co(mmercial)?|head of sales|sales director)\b/,'Directeur commercial'],[/\b(manager|responsable commercial|chef des ventes|sales manager)\b/,'Manager commercial'],[/\b(pdg|dg|g[ée]rante?|dirigeante?|fondat\w+|ceo)\b/,'Dirigeant / gérant'],[/\b(ing[ée]nieur d'affaires|business developer|commercial(e)?)\b/,'Ingénieur d’affaires'],[/\b(alumni|ancien(ne)? (d'|de )?euridis)\b/,'Contact réseau / alumni'],[/\b(accueil|standard|secr[ée]taire|assistante?)\b/,'Assistante / accueil']];
+function parseJob(text,out){const n=norm(text);const S_=out.set;
+  let m=text.match(/\bposte\s+(?:de\s+|d['’]\s*)?([^,.;\n(]{3,60})/i);let poste=m?m[1]:'';
+  if(!poste){m=n.match(/\b(ingenieur d'affaires|ingenieure d'affaires|business developer|account manager|key account manager|charge(?:e)? d'affaires|commercial(?:e)? (?:terrain|sedentaire|b2b)|sdr|bdr|technico-commercial(?:e)?)\b/);if(m)poste=m[1]}
+  if(poste){poste=poste.replace(/\s+(en|a|à|chez|pour|sur)\s+.*$/i,'').replace(/\b(cdi|cdd|alternance|stage)\b.*$/i,'').trim();if(poste.length>=3)S_['cand.poste']=poste.charAt(0).toUpperCase()+poste.slice(1)}
+  m=n.match(/\b(cdi|cdd|alternance|apprentissage|stage|freelance|independant)\b/);if(m)S_['cand.contrat']={cdi:'CDI',cdd:'CDD',alternance:'Alternance',apprentissage:'Alternance',stage:'Stage',freelance:'Freelance',independant:'Freelance'}[m[1]];
+  m=text.match(/(\d{2,3}(?:[.,]\d)?)\s?k\s?(?:€|e\b|eur|euros|brut)?/i)||text.match(/(\d{2}\s?\d{3})\s?(?:€|euros)/i);if(m&&/salaire|remun|r[ée]mun|fixe|brut|package|variable|k€|\bk\b/i.test(text))S_['cand.salaire']=m[0].trim();
+  if(/full remote|100\s?% (remote|teletravail)|teletravail total|full teletravail/.test(n))S_['cand.teletravail']='Full remote';else if(/hybride|\btt\s?\d|teletravail\s?\d|\d\s?j(ours?)? de teletravail/.test(n))S_['cand.teletravail']='Hybride';else if(/sur site|presentiel|pas de teletravail/.test(n))S_['cand.teletravail']='Sur site';
+  const can=[[/cooptation|coopte/,'Cooptation'],[/recommand|reseau|alumni|ancien/,'Réseau / recommandation'],[/salon|forum/,'Salon / forum'],[/cabinet|chasseur|headhunter/,'Cabinet de recrutement'],[/indeed|apec|welcome to the jungle|wttj|hellowork|monster|jobteaser/,'Job board (Indeed, APEC, WTTJ…)'],[/linkedin/,'LinkedIn'],[/spontan/,'Candidature spontanée'],[/\boffre\b|annonce/,'Offre publiée']];
+  for(const [re,v] of can)if(re.test(n)){S_['cand.canal']=v;break}
+  const urls=[...text.matchAll(/https?:\/\/[^\s)>"']+/g)].map(x=>x[0].replace(/[.,;]+$/,''));for(const u of urls){if(/job|offre|emploi|career|carriere|recrut|welcometothejungle|indeed|apec|lever\.co|greenhouse|workday|teamtailor|jobteaser/i.test(u)){if(!S_['cand.offre'])S_['cand.offre']=u}else if(/linkedin\.com\/company/i.test(u))S_['ent.linkedin']=u}
+  if(/\b(cv|candidature|lettre|lm)\b[^.;\n]{0,25}\b(envoye|envoyee|envoyes|depose|deposee|transmis|postule)\b|\bj'ai postule\b|\bpostule\b/.test(n)){S_['cand.envoi']=iso(today());const d=[];if(/\bcv\b/.test(n))d.push('CV');if(/\b(lettre|lm)\b/.test(n))d.push('Lettre de motivation');if(d.length)S_['cand.docs']=d}
+  if(/coup de c(oe|œ)ur|top entreprise|tres interess|reve/.test(n))S_['cand.interet']='Coup de cœur';
+  /* recruteurs et managers nommés (« RH mme durand », « recruteur Paul Martin ») */
+  const re=/\b(drh|rh|recruteuse|recruteur|charg[ée]e de recrutement|talent acquisition|manager|directeur commercial|directrice commerciale|chasseur|chasseuse)\s*(?:=|:|-|est|c'est)?\s*(?:(M\.|Mr|Mme|Monsieur|Madame)\s+)?([A-ZÀ-Ÿ][a-zà-ÿ'’-]+(?:\s+[A-ZÀ-Ÿ][A-Za-zà-ÿ'’-]+)?)/gi;
+  for(const mm of text.matchAll(re)){const w=[];for(const x of String(mm[3]||'').split(/\s+/)){if(x[0]!==x[0].toUpperCase()||x[0]===x[0].toLowerCase())break;w.push(x)}if(!w.length||/^(Le|La|Les|Un|Une|Pour|Chez|En|Et|Au|Tel)$/i.test(w[0]))continue;const civ=mm[2]?(/^(Mme|Madame)/i.test(mm[2])?'Mme':'M.'):/(recruteuse|directrice|chasseuse)/i.test(mm[1])?'Mme':'';
+    const c={civ};if(w.length===1){if(civ)c.nom=w[0];else c.prenom=w[0]}else{c.prenom=w[0];c.nom=w.slice(1).join(' ')}
+    if(!out.contacts.some(x=>(x.nom&&x.nom===c.nom)||(x.prenom&&x.prenom===c.prenom&&!c.nom)))out.contacts.push(c)}
+  for(const c of out.contacts){const ctx=c.fonction||'';let f='';const look=norm([ctx,text].join(' '));const nmk=norm(c.nom||c.prenom||'');
+    const i=nmk?look.indexOf(nmk):-1;const win=i>=0?look.slice(Math.max(0,i-40),i+nmk.length+40):norm(ctx);
+    for(const [r,v] of JOB_FN)if(r.test(win)){f=v;break}
+    if(!f&&ctx)f={'DG':'Dirigeant / gérant','Dirigeant / gérant':'Dirigeant / gérant','Resp. RH':'Resp. RH','Assistante / accueil':'Assistante / accueil','Associé':'Dirigeant / gérant'}[ctx]||ctx;
+    if(f)c.fonction=f;if(['Directeur commercial','Manager commercial','Dirigeant / gérant'].includes(f))c.decideur='Oui';else if(['Resp. RH','Chargé(e) de recrutement','Cabinet de recrutement'].includes(f))c.decideur='Influenceur'}
+  return out}
+function jobOnly(loc){for(const k of Object.keys(loc.set||{}))if(!JOB_KEYS.has(k)&&!/^ent\.(siret|siren|naf)$/.test(k))delete loc.set[k];return loc}
+
 /* ================= Analyse des notes ================= */
 async function analyze(p,text,{kind='note',journal=null}={}){
   if(!p)return;const before=structuredClone(p);let changed=[];
-  if(text){const loc=parseLocal(text,p);if(kind==='note'){const lo=leftovers(text);if(lo.length){loc.set=loc.set||{};loc.set['ent.notes']=lo.join('\n')}}changed=applyPatch(p,loc,kind==='ident')}
+  if(text){let loc=parseLocal(text,p);if(wsOf(p)==='emploi')loc=jobOnly(parseJob(text,loc));if(kind==='note'){const lo=leftovers(text);if(lo.length){loc.set=loc.set||{};loc.set['ent.notes']=lo.join('\n')}}changed=applyPatch(p,loc,kind==='ident')}
   if(journal){p.journal=p.journal||[];p.journal.push(journal)}
   touch(p);markFlash(changed);
   S.aiMsg=changed.length?`Rempli : ${describe(changed)}.`:'Aucune info à ranger détectée : la note est gardée dans l’historique.';
@@ -1410,9 +1591,10 @@ async function commitNote(p,text,o,ask){
   const j={id:rid(),date:new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,19),canal,issue:o?.l||'',texte:text};
   if(text)j.propre=cleanNote(text);const had=new Set((p.actions||[]).map(a=>a.id));let defAct=null;
   if(S.call&&S.call.id===p.id&&o){const s=Math.floor((Date.now()-S.call.t0)/1000);j.duree=`${pad(Math.floor(s/60))}:${pad(s%60)}`;S.call=null}
-  if(o){if(o.statut)setStatut(p,(RANK[o.statut]>=RANK[p.statut]||['ko','perdu'].includes(o.statut)||p.statut==='nouveau')?o.statut:p.statut);if(o.temp)p.temperature=o.temp;
-    if(o.a){const n0=(p.actions||[]).length;const rs=o.retry&&!ask?retrySlot(p):null;const date=ask?.date||rs?.date||iso(bizDays(today(),o.a.in));const note=[o.k==='rdv'&&ask?.lieu,o.k==='doc'?'Envoyer la documentation':'',o.l].filter(Boolean)[0];addAction(p,{type:o.a.type,date,heure:ask?.heure||rs?.heure||'',retry:o.retry?(o.k==='nrp'?'NRP':o.l):undefined,note:o.k==='rdv'?`RDV ${ask?.lieu||''}`.trim():o.retry?`${o.k==='nrp'?'NRP':o.l} — speech à faire`:note});if(!ask&&(p.actions||[]).length>n0){defAct=p.actions.at(-1);p.actions=p.actions.filter(a=>a!==defAct)}}
-    if(o.k==='rdv'&&ask){j.issue=`RDV pris · ${fmtDate(ask.date)}${ask.heure?' '+ask.heure:''}${ask.lieu?' · '+ask.lieu:''}`}}
+  if(o){if(o.statut)setStatut(p,(RANK[o.statut]>=RANK[p.statut]||['ko','perdu'].includes(o.statut)||p.statut==='nouveau'||(wsOf(p)==='emploi'&&o.k==='cand'&&RANK[p.statut]<3))?o.statut:p.statut);if(o.temp)p.temperature=o.temp;
+    if(o.a){const n0=(p.actions||[]).length;const rs=o.retry&&!ask?retrySlot(p):null;const date=ask?.date||rs?.date||iso(bizDays(today(),o.a.in));const note=[o.k==='rdv'&&ask?.lieu,o.k==='doc'?(JOB()?'Envoyer le CV':'Envoyer la documentation'):'',o.k==='cand'&&JOB()?'Relancer la candidature':'',o.l].filter(Boolean)[0];addAction(p,{type:o.a.type,date,heure:ask?.heure||rs?.heure||'',retry:o.retry?(o.k==='nrp'?'NRP':o.l):undefined,note:o.k==='rdv'?`RDV ${ask?.lieu||''}`.trim():o.retry?`${o.k==='nrp'?'NRP':o.l} — speech à faire`:note});if(!ask&&(p.actions||[]).length>n0){defAct=p.actions.at(-1);p.actions=p.actions.filter(a=>a!==defAct)}}
+    if(o.k==='cand'&&JOB()){p.cand=p.cand||{};if(!p.cand.envoi)p.cand.envoi=iso(today())}
+    if(o.k==='rdv'&&ask){j.issue=`${JOB()?'Entretien obtenu':'RDV pris'} · ${fmtDate(ask.date)}${ask.heure?' '+ask.heure:''}${ask.lieu?' · '+ask.lieu:''}`}}
   lsSet('radar-draft-'+p.id,null);if($('#note-in'))$('#note-in').value='';
   S.ask=null;
   if(text)await analyze(p,text,{kind:'note',journal:j});
@@ -1842,7 +2024,7 @@ const groupOf=naf=>GROUPS.find(g=>g.t(naf||''))?.k||'services';
 const NAFLAB={'69.10Z':'Juridique','69.20Z':'Comptabilité','70.22Z':'Conseil','70.10Z':'Siège social','71.11Z':'Architecture','71.12B':'Ingénierie','73.11Z':'Publicité','74.10Z':'Design','78.10Z':'Recrutement','78.20Z':'Intérim','62.01Z':'Développement informatique','62.02A':'Conseil informatique','86.21Z':'Médecin généraliste','86.22C':'Médecin spécialiste','86.23Z':'Dentiste','86.90E':'Kiné / paramédical','86.90D':'Infirmier','75.00Z':'Vétérinaire','68.31Z':'Agence immobilière','68.32A':'Syndic / gestion','66.22Z':'Courtier / agent d’assurance','56.10A':'Restaurant','56.10C':'Restauration rapide','56.30Z':'Café / bar','55.10Z':'Hôtel','47.11B':'Supérette','47.11D':'Supermarché','47.24Z':'Boulangerie','47.73Z':'Pharmacie','47.78A':'Opticien','47.71Z':'Vêtements','96.02A':'Coiffure','96.02B':'Institut de beauté','85.59A':'Formation','85.59B':'Formation','88.91A':'Crèche','94.99Z':'Association','41.20A':'Construction','43.21A':'Électricité','43.22A':'Plomberie','43.39Z':'Travaux de finition','45.20A':'Garage auto','64.20Z':'Holding','68.20A':'Location de logements','68.20B':'Location immobilière'};
 const nafLabel=n=>NAFLAB[n]||GROUPS.find(g=>g.k===groupOf(n))?.l||'';
 function outOfTarget(x){const n=x.naf;if(/^64\.1/.test(n)||/^64\.19/.test(n))return'Banque';if(n==='47.73Z')return'Pharmacie';if(/^64\.(20|30)/.test(n))return'Holding';if(/^68\.20/.test(n))return'Location immobilière';return''}
-function knownProspect(x){for(const p of S.P.values()){if(x.siret&&p.ent?.siret===x.siret)return p;if(x.siren&&p.ent?.siren===x.siren&&(!p.ent?.cp||p.ent.cp===x.adr.cp))return p}return null}
+function knownProspect(x){for(const p of S.P.values()){if((wsOf(p)==='emploi')!==JOB())continue;if(x.siret&&p.ent?.siret===x.siret)return p;if(x.siren&&p.ent?.siren===x.siren&&(!p.ent?.cp||p.ent.cp===x.adr.cp))return p}return null}
 async function nearEtabs(pos,radius){
   const map=new Map();let page=1,pages=1;let odsDone=false;
   do{const u=`${RE}/near_point?lat=${pos.lat.toFixed(6)}&long=${pos.lon.toFixed(6)}&radius=${Math.max(0.01,radius/1000).toFixed(3)}&per_page=25&page=${page}`;
@@ -2249,11 +2431,11 @@ function rdvInfo(p,a){const c=(p.contacts||[]).find(x=>x.decideur==='Oui')||p.co
   const who=[c.civ,c.prenom,c.nom].filter(Boolean).join(' ');const nm=displayName(p);const adr=[p.ent?.adresse,[p.ent?.cp,p.ent?.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const isRdv=a.type==='RDV',isVis=a.type==='Visite';const dur=isRdv?60:isVis?30:15;
   const lieuTxt=isRdv?(/visio/i.test(a.note||'')?'Visio (Teams)':/t[ée]l[ée]phone/i.test(a.note||'')?'Téléphone : '+tel:adr):isVis?adr:(tel?'Tél. '+tel:'');
-  const title=isRdv?`RDV ${nm}${who?' — '+who:''}`:isVis?`Visite ${nm}`:a.type==='Relance'?`Relancer ${nm}${who?' — '+who:''}`:`📞 Rappeler ${nm}${who?' — '+who:''}`;
+  const jb=wsOf(p)==='emploi';const title=isRdv?`${jb?'Entretien':'RDV'} ${nm}${jb&&p.cand?.poste?' ('+p.cand.poste+')':''}${who?' — '+who:''}`:isVis?`Visite ${nm}`:a.type==='Relance'?`Relancer ${nm}${who?' — '+who:''}`:`📞 Rappeler ${nm}${who?' — '+who:''}`;
   const hh=a.heure?fitSlot(a.heure,dur):'';const tm=hh?' à '+hh.replace(':00','h').replace(':','h'):'';const ctel=fmtTel(c.mobile||c.tel||'');
-  const head=isRdv?[`Rendez-vous le ${longDate(jDate(a.date),false)}${tm}`,lieuTxt&&'Lieu : '+lieuTxt,who&&`Interlocuteur : ${who}${c.fonction?' ('+c.fonction+')':''}`,(ctel||tel)&&'Tél. : '+[ctel,tel&&tel!==ctel?'standard '+tel:''].filter(Boolean).join(' · ')].filter(Boolean).join('\n')
+  const head=isRdv?[`${jb?'Entretien':'Rendez-vous'} le ${longDate(jDate(a.date),false)}${tm}`,lieuTxt&&'Lieu : '+lieuTxt,who&&`Interlocuteur : ${who}${c.fonction?' ('+c.fonction+')':''}`,(ctel||tel)&&'Tél. : '+[ctel,tel&&tel!==ctel?'standard '+tel:''].filter(Boolean).join(' · ')].filter(Boolean).join('\n')
     :[a.note&&!/^RDV\b/.test(a.note)?'À faire : '+a.note:'',tel?'Numéro : '+tel+(who?' ('+who+')':''):''].filter(Boolean).join('\n');
-  const body=(head?head+'\n\n':'')+crText(p)+'\n\n— Créé depuis Radar (prospection Data Links)';const html=calHtml(p,head);
+  const body=(head?head+'\n\n':'')+(jb?[p.cand?.prepa&&'Préparation :\n'+p.cand.prepa,p.cand?.offre&&'Offre : '+p.cand.offre].filter(Boolean).join('\n\n'):crText(p))+(jb?'\n\n— Créé depuis Radar (recherche d’emploi)':'\n\n— Créé depuis Radar (prospection Data Links)');const html=calHtml(p,head);
   if(!a.heure&&!isRdv){const d=new Date(a.date+'T12:00');d.setDate(d.getDate()+1);return{title,allday:true,start:a.date,end:iso(d),lieu:lieuTxt,body,html}}
   const h=fitSlot(a.heure||'10:00',dur);const [H,M]=h.split(':').map(Number);const end=endWithin(h,dur);
   return{title,start:`${a.date}T${pad(H)}:${pad(M)}:00`,end:`${a.date}T${end}:00`,lieu:lieuTxt,body,html}}
@@ -2294,7 +2476,11 @@ async function graphSave(p,a){const tok=await msToken(false);const i=rdvInfo(p,a
   let r=await fetch(url,{method:a.msId?'PATCH':'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json',Prefer:'outlook.timezone="Europe/Paris"'},body:JSON.stringify(a.msId?(({transactionId,...x})=>x)(ev):ev)});
   if(r.status===404&&a.msId){delete a.msId;return graphSave(p,a)}
   if(!r.ok){const j=await r.json().catch(()=>null);throw new Error(j?.error?.message||('Erreur '+r.status))}const j=await r.json().catch(()=>({}));if(j.id)a.msId=j.id;a.cal=true;touch(p);return j}
-function addToCal(p,a,mode){if(!mode&&msOn()){const what=a.type==='RDV'?'RDV':a.type.toLowerCase();
+function addToCal(p,a,mode){if(wsOf(p)==='emploi'&&!mode){S.calMsg={pid:p.id,aids:[a.id]};if(S.sel===p.id)renderNotesOnly();return}
+  if(mode==='gcal'){const i=rdvInfo(p,a);const f=x=>x.replace(/[-:]/g,'').slice(0,15);const dates=i.allday?`${i.start.replace(/-/g,'')}/${i.end.replace(/-/g,'')}`:`${f(i.start)}/${f(i.end)}`;
+    const u=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(i.title)}&dates=${dates}&details=${encodeURIComponent(i.body)}&location=${encodeURIComponent(i.lieu||'')}`;const w=window.open(u,'_blank');try{if(w)w.opener=null}catch{}
+    toast(w?'Google Agenda s’ouvre avec l’événement prérempli : clique Enregistrer':'Fenêtre bloquée : autorise les pop-ups pour Radar');a.cal=true;S.calMsg={pid:p.id,aids:[a.id]};touch(p);if(S.sel===p.id)renderNotesOnly();return}
+  if(!mode&&msOn()){const what=a.type==='RDV'?'RDV':a.type.toLowerCase();
     graphSave(p,a).then(()=>{toast(`📅 ${what.charAt(0).toUpperCase()+what.slice(1)} ajouté directement à ton agenda Outlook (${fmtDate(a.date)}${a.heure?' à '+a.heure.replace(':','h'):''})`);if(S.sel===p.id)renderNotesOnly()})
       .catch(e=>{console.warn(e);toast(/login|interaction|consent/i.test(String(e?.message||e?.errorCode||''))?'Reconnecte ton agenda Outlook (Options → Agenda) : la page Outlook s’ouvre en attendant.':'Agenda Outlook connecté indisponible ('+(e?.message||'erreur')+') : la page Outlook s’ouvre en attendant.');addToCal(p,a,S.settings.cal||'m365')});return}
   mode=mode||S.settings.cal||'m365';if(mode==='live'&&proMail())mode='m365';const i=rdvInfo(p,a);
@@ -2302,7 +2488,7 @@ function addToCal(p,a,mode){if(!mode&&msOn()){const what=a.type==='RDV'?'RDV':a.
   if(mode==='ics'){downloadFile(`${a.type}-${displayName(p).replace(/[^\w-]+/g,'_')}-${a.date}.ics`,icsOf(i,a.id),'text/calendar;charset=utf-8');toast(`Fichier agenda téléchargé : ouvre-le, Outlook affiche ${what}, clique « Enregistrer et fermer »`);}
   else{const w=window.open(outlookUrl(i,mode==='live'?'outlook.live.com':'outlook.office.com'),'_blank');try{if(w)w.opener=null}catch{}if(!w)toast(`Ton navigateur a bloqué la fenêtre Outlook : utilise le bouton « Ajouter à Outlook » de ${what}.`);else toast(`Outlook s\u2019ouvre avec ${what} prérempli : clique Enregistrer`)}
   a.cal=true;S.calMsg={pid:p.id,aids:[a.id]};touch(p);if(S.sel===p.id)renderNotesOnly()}
-function calBtns(p,a){return `<span class="calbtns"><button class="btn btn-g btn-s" data-act="cal" data-id="${p.id}" data-a="${a.id}">📅 ${a.cal?'Outlook ✓':'Ajouter à Outlook'}</button><button class="btn btn-q btn-s" data-act="cal" data-v="ics" data-id="${p.id}" data-a="${a.id}" title="Fichier pour tout agenda">.ics</button></span>`}
+function calBtns(p,a){if(wsOf(p)==='emploi')return `<span class="calbtns"><button class="btn btn-g btn-s" data-act="cal" data-v="gcal" data-id="${p.id}" data-a="${a.id}">📅 ${a.cal?'Agenda ✓':'Google Agenda'}</button><button class="btn btn-q btn-s" data-act="cal" data-v="ics" data-id="${p.id}" data-a="${a.id}" title="Fichier pour tout agenda (téléphone, Outlook perso…)">.ics</button></span>`;return `<span class="calbtns"><button class="btn btn-g btn-s" data-act="cal" data-id="${p.id}" data-a="${a.id}">📅 ${a.cal?'Outlook ✓':'Ajouter à Outlook'}</button><button class="btn btn-q btn-s" data-act="cal" data-v="ics" data-id="${p.id}" data-a="${a.id}" title="Fichier pour tout agenda">.ics</button></span>`}
 /* ================= Numéros de téléphone (OpenStreetMap, TomTom en option) ================= */
 const OVERPASS=['https://overpass-api.de/api/interpreter'];
 const normTel=t=>{let d=String(t||'').split(/[;,/]/)[0].replace(/[^\d+]/g,'');if(d.startsWith('+33'))d='0'+d.slice(3);if(d.startsWith('0033'))d='0'+d.slice(4);return /^0[1-9]\d{8}$/.test(d)?d:''};
@@ -2885,10 +3071,10 @@ function mailFacts(p){const L=[];const n=p.besoins?.sel||[];if(n.length)L.push('
   return L}
 function mailSlots(n){const out=[];const H=[[10,0],[14,30],[11,0]];let d=today();for(let i=0;out.length<n&&i<15;i++){d=bizDays(d,1);const [h,m]=H[out.length%H.length];out.push(`${JOURS[d.getDay()]} ${d.getDate()} ${MOISL[d.getMonth()]} à ${h}h${pad(m)}`)}return out}
 function mailSig(){const s=S.settings.sig;if(s&&s.trim())return s.trim();return [curWs().name,USER?.email].filter(Boolean).join('\n')}
-function mailDefaultK(p){const t=iso(today());const rdv=(p.actions||[]).find(a=>!a.fait&&a.type==='RDV'&&a.date>=t);if(rdv)return'rdvconf';if(p.statut==='rdv_fait')return'apres';if(p.statut==='devis')return'devis';
+function mailDefaultK(p){if(wsOf(p)==='emploi')return jobMailDefaultK(p);const t=iso(today());const rdv=(p.actions||[]).find(a=>!a.fait&&a.type==='RDV'&&a.date>=t);if(rdv)return'rdvconf';if(p.statut==='rdv_fait')return'apres';if(p.statut==='devis')return'devis';
   const last=(p.journal||[]).filter(j=>j.issue).at(-1)?.issue||'';if(/NRP|Répondeur|Barrage|Pas le temps/i.test(last))return'nrp';if(/Mail préparé/i.test(last))return'relance';return'doc'}
-const MAIL_K=[['doc','Présentation après appel'],['rdvconf','Confirmation de RDV'],['nrp','Injoignable : proposer un créneau'],['apres','Merci après RDV'],['devis','Relance devis'],['relance','Relance sans réponse']];
-function mailBuild(p,k){const brand=curWs().name,c=mailContact(p),hi=mailHello(p,c),sec=sectOf(p),pitch=PITCH[sec]||'simplifier et sécuriser l’informatique, la téléphonie et l’impression, avec un interlocuteur unique et des interventions rapides';
+let MAIL_K=[['doc','Présentation après appel'],['rdvconf','Confirmation de RDV'],['nrp','Injoignable : proposer un créneau'],['apres','Merci après RDV'],['devis','Relance devis'],['relance','Relance sans réponse']];
+function mailBuild(p,k){if(wsOf(p)==='emploi')return jobMailBuild(p,JOB_MAIL_K.some(x=>x[0]===k)?k:'cand');const brand=curWs().name,c=mailContact(p),hi=mailHello(p,c),sec=sectOf(p),pitch=PITCH[sec]||'simplifier et sécuriser l’informatique, la téléphonie et l’impression, avec un interlocuteur unique et des interventions rapides';
   const F=mailFacts(p),sl=mailSlots(3),sig=mailSig(),soc=displayName(p);const bul=a=>a.map(x=>'• '+x).join('\n');
   const rdv=(p.actions||[]).filter(a=>!a.fait&&a.type==='RDV').sort((a,b)=>(a.date+a.heure)<(b.date+b.heure)?-1:1)[0];
   const lieu=rdv?.note?.replace(/^RDV\s*/,'')||'';const when=rdv?`${JOURS[jDate(rdv.date).getDay()]} ${jDate(rdv.date).getDate()} ${MOISL[jDate(rdv.date).getMonth()]}${rdv.heure?' à '+rdv.heure.replace(':','h'):''}`:'';
@@ -2900,15 +3086,37 @@ function mailBuild(p,k){const brand=curWs().name,c=mailContact(p),hi=mailHello(p
   devis:{s:`Votre proposition ${brand} – avez-vous pu la consulter ?`,b:`${hi}\n\nJe reviens vers vous au sujet de la proposition transmise pour ${soc}.\n\nAvez-vous pu en prendre connaissance ? Je peux vous apporter des précisions ou l’ajuster si besoin, par téléphone ou lors d’un court échange :\n${bul(sl.slice(0,2))}\n\nBien cordialement,\n${sig}`},
   relance:{s:`Re : ${brand} – suite à notre échange`,b:`${hi}\n\nJe me permets de revenir vers vous suite à mon précédent message.\n\nUn échange de 15 minutes vous conviendrait-il ? Je vous propose :\n${bul(sl.slice(0,2))}\n\nBien cordialement,\n${sig}`}};
   return {to:c?.email||p.ent?.email||'',subject:T[k].s,body:T[k].b}}
+
+/* Mails de la recherche d'emploi : aucun fait inventé, seulement ce qui est dans la fiche ; les [crochets] sont à compléter */
+const PRO_MAIL_K=MAIL_K;
+const JOB_MAIL_K=[['cand','Candidature spontanée'],['offre','Réponse à une offre'],['reseau','Demande d’échange (réseau)'],['rdvconf','Confirmation d’entretien'],['apres','Merci après entretien'],['relance','Relance candidature'],['offrerep','Réponse à une offre reçue']];
+function jobSig(){const s=S.settings.jobSig;if(s&&s.trim())return s.trim();return [USER?.email].filter(Boolean).join('\n')||'[Prénom Nom]\n[Téléphone]\n[Profil LinkedIn]'}
+function jobMailDefaultK(p){const t=iso(today());if((p.actions||[]).some(a=>!a.fait&&a.type==='RDV'&&a.date>=t))return'rdvconf';if(p.statut==='rdv_fait')return'apres';if(p.statut==='devis')return'offrerep';if(p.cand?.envoi||p.statut==='contacte')return'relance';
+  const c=mailContact(p);if(c&&/r[ée]seau|alumni|ing[ée]nieur d/i.test(c.fonction||''))return'reseau';return p.cand?.offre?'offre':'cand'}
+function jobMailBuild(p,k){const c=mailContact(p),soc=displayName(p),sig=jobSig();const hi=c?.nom?`Bonjour ${c.civ==='Mme'?'Madame':c.civ==='M.'?'Monsieur':''} ${c.civ?c.nom:[c.prenom,c.nom].filter(Boolean).join(' ')}`.replace(/\s+/g,' ').trim()+',':'Bonjour,';
+  const poste=p.cand?.poste||'',contrat=p.cand?.contrat||'';const pst=poste?`le poste de ${poste}${contrat?' en '+contrat:''}`:`un poste d’ingénieur d’affaires${contrat?' en '+contrat:''}`;
+  const why=String(p.cand?.motivation||'').trim();const whyL=why?why.split('\n')[0]:'[ce qui t’attire chez eux : un produit, un marché, une actu]';
+  const rdv=(p.actions||[]).filter(a=>!a.fait&&a.type==='RDV').sort((a,b)=>(a.date+a.heure)<(b.date+b.heure)?-1:1)[0];
+  const when=rdv?`${JOURS[jDate(rdv.date).getDay()]} ${jDate(rdv.date).getDate()} ${MOISL[jDate(rdv.date).getMonth()]}${rdv.heure?' à '+rdv.heure.replace(':','h'):''}`:'';const lieu=rdv?.note?.replace(/^RDV\s*/,'')||'';
+  const env=p.cand?.envoi?`le ${jDate(p.cand.envoi).getDate()} ${MOISL[jDate(p.cand.envoi).getMonth()]}`:'récemment';
+  const T={
+  cand:{s:`Candidature spontanée – ${poste||'Ingénieur d’affaires'}`,b:`${hi}\n\nJe me permets de vous adresser ma candidature spontanée pour ${pst} au sein de ${soc}.\n\nCe qui m’attire chez ${soc} : ${whyL}.\n\nJe développe aujourd’hui mes compétences commerciales en B to B : prospection par téléphone et sur le terrain, prise de rendez-vous, conduite des rendez-vous et suivi jusqu’à la signature. [1 ou 2 résultats concrets à citer]\n\nVous trouverez mon CV en pièce jointe. Je serais ravi d’échanger avec vous, par téléphone ou lors d’un rendez-vous, selon vos disponibilités.\n\nBien cordialement,\n${sig}`},
+  offre:{s:`Candidature – ${poste||'[intitulé de l’offre]'}`,b:`${hi}\n\nJe vous adresse ma candidature pour ${pst}${p.cand?.offre?' publié sur votre offre':''}.\n\nCe poste correspond à ce que je recherche : ${whyL}.\n\nMon expérience en prospection B to B (appels, terrain, rendez-vous, suivi des opportunités) me permettrait d’être rapidement opérationnel. [compétence demandée dans l’offre + exemple]\n\nVous trouverez mon CV et ma lettre de motivation en pièce jointe. Je reste disponible pour un échange à votre convenance.\n\nBien cordialement,\n${sig}`},
+  reseau:{s:`Demande d’échange – ${soc}`,b:`${hi}\n\nJe me permets de vous contacter car votre parcours chez ${soc} m’intéresse beaucoup.\n\nJe cherche ${pst} et j’aimerais mieux comprendre le métier chez vous : l’organisation de l’équipe commerciale, le type de clients et ce qui fait la différence pour réussir.\n\nAuriez-vous 15 minutes pour un échange, par téléphone ou en visio, dans les prochains jours ?\n\nMerci d’avance pour votre retour,\n${sig}`},
+  rdvconf:{s:`Confirmation de notre entretien${when?' – '+when:''}`,b:`${hi}\n\nJe vous confirme ma présence à notre entretien${when?' du '+when:''}${lieu?' ('+lieu+')':''}${poste?' pour le poste de '+poste:''}.\n\nN’hésitez pas à me prévenir si vous souhaitez que je prépare un élément en particulier.\n\nÀ très bientôt,\n${sig}`},
+  apres:{s:`Merci pour notre entretien${poste?' – '+poste:''}`,b:`${hi}\n\nMerci pour le temps que vous m’avez accordé lors de notre entretien.\n\nNos échanges ont renforcé mon envie de rejoindre ${soc}, en particulier [un point marquant de l’entretien].\n\nJe reste à votre disposition pour toute information complémentaire et serais heureux de poursuivre le processus.\n\nBien cordialement,\n${sig}`},
+  relance:{s:`Suivi de ma candidature${poste?' – '+poste:''}`,b:`${hi}\n\nJe me permets de revenir vers vous au sujet de ma candidature envoyée ${env}${poste?' pour le poste de '+poste:''}.\n\nMon intérêt pour ${soc} est toujours aussi fort. Seriez-vous disponible pour un premier échange dans les prochains jours ?\n\nBien cordialement,\n${sig}`},
+  offrerep:{s:`Votre proposition${poste?' – '+poste:''}`,b:`${hi}\n\nMerci pour votre proposition${poste?' pour le poste de '+poste:''}, je l’ai bien reçue.\n\n[Je l’accepte avec plaisir / J’aurais besoin de quelques précisions sur : …]\n\nBien cordialement,\n${sig}`}};
+  return {to:c?.email||p.ent?.email||'',subject:T[k].s,body:T[k].b}}
 function mailHtml(){const M=S.mail,p=S.P.get(M.pid);if(!p)return'';const C=[...(p.contacts||[]).filter(c=>c.email).map(c=>[c.email,[c.prenom,c.nom].filter(Boolean).join(' ')||c.email]),...(p.ent?.email?[[p.ent.email,'E-mail générique']]:[])];
   return `<div class="modal" data-act="mailx"><div class="gk mailm"><h2>✉️ Mail · ${esc(displayName(p))}</h2>
    <div class="chips mailk">${MAIL_K.map(([k,l])=>`<button class="chip" data-act="mailk" data-v="${k}" aria-pressed="${M.k===k}">${esc(l)}</button>`).join('')}</div>
    <div class="f"><label for="ml-to">À</label>${C.length>1?`<select class="in" id="ml-to">${C.map(([e,l])=>`<option value="${esc(e)}" ${e===M.to?'selected':''}>${esc(l)} · ${esc(e)}</option>`).join('')}</select>`:`<input class="in" id="ml-to" value="${esc(M.to)}" placeholder="adresse e-mail du contact">`}</div>
    <div class="f"><label for="ml-subj">Objet</label><input class="in" id="ml-subj" value="${esc(M.subject)}"></div>
    <div class="f"><label for="ml-body">Message <small>(modifiable)</small></label><textarea class="in" id="ml-body" rows="14">${esc(M.body)}</textarea></div>
-   ${S.settings.sig?'':`<div class="mlsig"><label for="ml-sig">Ta signature (enregistrée pour les prochains mails)</label><textarea class="in" id="ml-sig" rows="3" placeholder="Prénom Nom&#10;Ingénieur d’Affaires – ${esc(curWs().name)}&#10;06 xx xx xx xx"></textarea><button class="btn btn-g btn-s" data-act="mailsig">Enregistrer la signature</button></div>`}
-   <div class="mlb"><button class="btn btn-p" data-act="mailgo" data-v="outlook">Ouvrir dans Outlook</button><button class="btn btn-g" data-act="mailgo" data-v="mailto">Ma messagerie</button><button class="btn btn-g" data-act="mailgo" data-v="copy">Copier le texte</button><button class="btn btn-q" data-act="mailx">Fermer</button></div>
-   <small class="hint">Rien n’est envoyé sans toi : Outlook s’ouvre avec le mail prêt, tu relis et tu cliques Envoyer.</small></div></div>`}
+   ${JOB()?(S.settings.jobSig?'':`<div class="mlsig"><label for="ml-sig">Ta signature perso (pour la recherche d’emploi, enregistrée)</label><textarea class="in" id="ml-sig" rows="3" placeholder="Prénom Nom&#10;06 xx xx xx xx&#10;linkedin.com/in/…"></textarea><button class="btn btn-g btn-s" data-act="mailsig">Enregistrer la signature</button></div>`):S.settings.sig?'':`<div class="mlsig"><label for="ml-sig">Ta signature (enregistrée pour les prochains mails)</label><textarea class="in" id="ml-sig" rows="3" placeholder="Prénom Nom&#10;Ingénieur d’Affaires – ${esc(curWs().name)}&#10;06 xx xx xx xx"></textarea><button class="btn btn-g btn-s" data-act="mailsig">Enregistrer la signature</button></div>`}
+   <div class="mlb">${JOB()?`<button class="btn btn-p" data-act="mailgo" data-v="gmail">Ouvrir dans Gmail</button><button class="btn btn-g" data-act="mailgo" data-v="outlook">Outlook</button>`:`<button class="btn btn-p" data-act="mailgo" data-v="outlook">Ouvrir dans Outlook</button>`}<button class="btn btn-g" data-act="mailgo" data-v="mailto">Ma messagerie</button><button class="btn btn-g" data-act="mailgo" data-v="copy">Copier le texte</button><button class="btn btn-q" data-act="mailx">Fermer</button></div>
+   <small class="hint">${JOB()?'Rien n’est envoyé sans toi : ta messagerie s’ouvre avec le mail prêt. Complète les [crochets], joins ton CV, puis envoie. Utilise ta boîte perso, pas celle du travail.':'Rien n’est envoyé sans toi : Outlook s’ouvre avec le mail prêt, tu relis et tu cliques Envoyer.'}</small></div></div>`}
 function mailRead(){const M=S.mail;if(!M)return;const g=id=>$(id)?.value;if($('#ml-to'))M.to=g('#ml-to');if($('#ml-subj'))M.subject=g('#ml-subj');if($('#ml-body'))M.body=g('#ml-body')}
 function mailOpen(pid,k){const p=S.P.get(pid);if(!p)return;k=k||mailDefaultK(p);S.mail={pid,k,...mailBuild(p,k)};renderLayer()}
 Object.assign(ACT,{
@@ -2918,16 +3126,19 @@ Object.assign(ACT,{
  mailopen:b=>mailOpen(b.dataset.id||S.sel,b.dataset.v),
  mailx:(b,e)=>{if(b.classList.contains('modal')&&e.target!==b)return;S.mail=null;renderLayer()},
  mailk:b=>{const p=S.P.get(S.mail.pid);const to=$('#ml-to')?.value;S.mail={...S.mail,k:b.dataset.v,...mailBuild(p,b.dataset.v)};if(to)S.mail.to=to;renderLayer()},
- mailsig:()=>{const v=$('#ml-sig')?.value.trim();if(!v){toast('Écris ta signature d’abord');return}mailRead();const old=mailSig();S.settings.sig=v;saveSettings();if(S.mail.body.includes(old))S.mail.body=S.mail.body.replace(old,v);renderLayer();toast('Signature enregistrée')},
+ mailsig:()=>{const v=$('#ml-sig')?.value.trim();if(!v){toast('Écris ta signature d’abord');return}mailRead();const jb=JOB();const old=jb?jobSig():mailSig();if(jb)S.settings.jobSig=v;else S.settings.sig=v;saveSettings();if(S.mail.body.includes(old))S.mail.body=S.mail.body.replace(old,v);renderLayer();toast('Signature enregistrée')},
  mailgo:async b=>{mailRead();const M=S.mail,p=S.P.get(M.pid);if(!p)return;const v=b.dataset.v;
    if(v==='copy'){try{await navigator.clipboard.writeText(`Objet : ${M.subject}\n\n${M.body}`);toast('Mail copié : colle-le dans ta messagerie')}catch{toast('Copie impossible : sélectionne le texte à la main')}}
-   else{const url=v==='outlook'?`https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(M.to)}&subject=${encodeURIComponent(M.subject)}&body=${encodeURIComponent(M.body)}`:`mailto:${encodeURIComponent(M.to)}?subject=${encodeURIComponent(M.subject)}&body=${encodeURIComponent(M.body)}`;
-     if(v==='outlook'){const w=window.open(url,'_blank');try{if(w)w.opener=null}catch{}if(!w){toast('Fenêtre bloquée par le navigateur : utilise « Copier le texte »');return}}else location.href=url}
+   else{const url=v==='gmail'?`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(M.to)}&su=${encodeURIComponent(M.subject)}&body=${encodeURIComponent(M.body)}`:v==='outlook'?`https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(M.to)}&subject=${encodeURIComponent(M.subject)}&body=${encodeURIComponent(M.body)}`:`mailto:${encodeURIComponent(M.to)}?subject=${encodeURIComponent(M.subject)}&body=${encodeURIComponent(M.body)}`;
+     if(v==='outlook'||v==='gmail'){const w=window.open(url,'_blank');try{if(w)w.opener=null}catch{}if(!w){toast('Fenêtre bloquée par le navigateur : utilise « Copier le texte »');return}}else location.href=url}
    p.journal=p.journal||[];p.journal.push({id:rid(),date:new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,19),canal:'mail',issue:'Mail préparé : '+(MAIL_K.find(x=>x[0]===M.k)||['',''])[1],texte:M.subject+(M.to?' → '+M.to:'')});
    let n=0;for(const a of p.actions||[])if(!a.fait&&a.type==='Mail'){a.fait=true;a.faitLe=new Date().toISOString();n++}
+   const jobRel=wsOf(p)==='emploi'&&['cand','offre','reseau','relance'].includes(M.k);
+   if(wsOf(p)==='emploi'&&['cand','offre'].includes(M.k)){p.cand=p.cand||{};if(!p.cand.envoi)p.cand.envoi=iso(today());if(['nouveau','rappel'].includes(p.statut))setStatut(p,'contacte')}
    if(M.k==='doc'||M.k==='nrp')addAction(p,{type:'Relance',date:iso(bizDays(today(),3)),heure:'',note:'Relancer le mail : '+M.subject});
+   if(jobRel)addAction(p,{type:'Relance',date:iso(bizDays(today(),5)),heure:'',note:'Relancer : '+M.subject});
    markManual(p,'mail');touch(p);S.mail=null;renderLayer();if(S.sel===p.id){renderFiche();renderNotesOnly()}renderList();try{renderAgenda()}catch{}
-   toast(`Mail noté dans l’historique${n?' · action Mail cochée':''}${M.k==='doc'||M.k==='nrp'?' · relance prévue dans 3 jours ouvrés':''}`)}
+   toast(`Mail noté dans l’historique${n?' · action Mail cochée':''}${M.k==='doc'||M.k==='nrp'?' · relance prévue dans 3 jours ouvrés':jobRel?' · relance prévue dans 1 semaine':''}`)}
 });
 
 /* ================= Correcteur automatique pendant la frappe (notes) =================
@@ -3021,7 +3232,7 @@ function renderStats(){const el=$('#stats');if(!el)return;const per=S.statPer||'
     <div class="card"><h2>Par secteur</h2>${sec.length?`<table class="st-tab"><thead><tr><th>Secteur</th><th>Appels</th><th>Décroché</th><th>RDV</th></tr></thead><tbody>${sec.map(([k,s])=>`<tr><td>${esc(k)}</td><td class="num">${s.n}</td><td class="num">${pct(s.r,s.n)} %</td><td class="num">${s.rdv}</td></tr>`).join('')}</tbody></table>`:'<div class="empty" style="padding:14px">—</div>'}</div>
    </div>`}
 /* ================= Doublons : détection élargie + aperçu avant fusion ================= */
-function dupGroups2(){let mx=0;for(const p of S.P.values())if((p.updatedAt||0)>mx)mx=p.updatedAt;const tok=S.P.size+':'+mx+':'+S.ws+':'+S.who;if(S._dg&&S._dg.tok===tok)return S._dg.g;
+function dupGroups2(){let mx=0;for(const p of S.P.values())if((p.updatedAt||0)>mx)mx=p.updatedAt;const tok=S.P.size+':'+mx+':'+curWs().id+':'+S.who;if(S._dg&&S._dg.tok===tok)return S._dg.g;
   const P=VP().filter(p=>!p.exemple);const par=new Map(P.map(p=>[p.id,p.id]));const f=x=>{while(par.get(x)!==x){par.set(x,par.get(par.get(x)));x=par.get(x)}return x};
   const why=new Map();const bk=new Map();
   for(const p of P){const o=sirOf(p);const ks=[];if(o.siren)ks.push('n'+o.siren);for(const t of telsOf(p))ks.push('t'+t);for(const m of mailsOf(p))ks.push('m'+m);for(const k of ks){const kk=okey(p)+'|'+k;if(!bk.has(kk))bk.set(kk,[]);bk.get(kk).push(p)}}
