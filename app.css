@@ -821,3 +821,16 @@ button.dk-t:hover{border-color:var(--accent);box-shadow:var(--shadow);transform:
 .job-lock{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:1px 8px}
 .job-head{margin-bottom:14px}
 .job-head .links a{white-space:nowrap}
+.fd-form{gap:14px}
+.fd-src{font-size:11.5px;color:var(--ink-3);margin-left:auto}
+.fd-list{display:flex;flex-direction:column}
+.fd-i{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:11px 2px;border-top:1px solid var(--line)}
+.fd-i:first-child{border-top:0}
+.fd-t{display:flex;flex-direction:column;min-width:0}
+.fd-t b{font-weight:600}
+.fd-t small{font-size:12px;color:var(--ink-3)}
+.fd-b{display:flex;gap:6px;flex:none;align-items:center}
+.fd-b a.btn{text-decoration:none}
+@media (max-width:640px){.fd-i{flex-direction:column;align-items:stretch}.fd-b{justify-content:flex-end}.fd-src{margin-left:0}}
+body.job .nav button{padding:6px 10px}
+body.job .top .store span{display:none}

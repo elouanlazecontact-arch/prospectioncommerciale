@@ -252,7 +252,7 @@ const T = {
       document.querySelector('#nav [data-act="jobtoggle"]').click();
       out.job = JOB(); out.ws = curWs().id; out.today = !!document.querySelector('.job-lock'); out.proHidden = !VP().some(p => p.id === pro.id);
       out.tabs = TABS.map(t => t.id).join(','); out.statut = ST.contacte.l;
-      ACT.new(); const p = cur(); out.newWs = p.ws; p.ent.nom = 'Société Cible'; p.ent.siren = '123456789';
+      ACT.blanknew(); const p = cur(); out.newWs = p.ws; p.ent.nom = 'Société Cible'; p.ent.siren = '123456789';
       out.dup = !dupOf('123456789', p.id); out.links = linkedOf(p).length === 0;
       await analyze(p, 'eu la RH Mme Durand au tel, poste de Ingénieur d’affaires en CDI, 42k fixe, hybride 2j, offre https://jobs.societe.fr/ia-123 , cv envoyé, rappeler jeudi 10h', { kind: 'note' });
       out.poste = p.cand?.poste; out.contrat = p.cand?.contrat; out.sal = p.cand?.salaire; out.tt = p.cand?.teletravail; out.offre = p.cand?.offre; out.envoi = !!p.cand?.envoi;
@@ -293,6 +293,41 @@ const T = {
     const w = +(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').match(/radar-v(\d+)/) || [])[1];
     ok(a && a === w, `APP_V ${a} = sw.js radar-v${w}`);
     for (const f of ['pc.html', 'mobile.html']) { const v = [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/\?v=(\d+)/g)].map(m => +m[1]); ok(v.length && v.every(x => x === a), `${f} : fichiers en ?v=${a}`) }
+  },
+  async 'Recherche : trouver des entreprises sans créer de fiche'(b) {
+    const reg = { total_results: 2, total_pages: 1, results: [
+      { siren: '111111111', nom_complet: 'ALPHA CONSEIL IT', nom_raison_sociale: 'ALPHA CONSEIL IT', activite_principale: '62.02A', tranche_effectif_salarie: '12', categorie_entreprise: 'PME', nombre_etablissements_ouverts: 2,
+        siege: { siret: '11111111100011', adresse: '1 RUE DE LYON 69001 LYON', code_postal: '69001', libelle_commune: 'LYON', est_siege: true, etat_administratif: 'A' },
+        matching_etablissements: [{ siret: '11111111100029', adresse: '5 AVENUE DE PARIS 92100 BOULOGNE-BILLANCOURT', code_postal: '92100', libelle_commune: 'BOULOGNE-BILLANCOURT', etat_administratif: 'A' }] },
+      { siren: '222222222', nom_complet: 'BETA TELECOM', activite_principale: '61.10Z', tranche_effectif_salarie: '21', categorie_entreprise: 'PME',
+        siege: { siret: '22222222200016', adresse: '2 RUE X 92200 NEUILLY-SUR-SEINE', code_postal: '92200', libelle_commune: 'NEUILLY-SUR-SEINE', est_siege: true, etat_administratif: 'A' }, matching_etablissements: [] }] };
+    const { pg, ctx, errs } = await page(b, 'pc.html', null, { 'recherche-entreprises.api.gouv.fr/search': reg });
+    const r = await pg.evaluate(async () => { try {
+      USER = { id: 'u-owner', email: 'chef@x.fr' }; S.role = 'owner'; jobToggle(true); const out = {}; const n0 = S.P.size;
+      document.querySelector('[data-act="new"]').click(); out.view = S.view; out.noFiche = S.P.size === n0; out.navBtn = !!document.querySelector('#nav [data-v="find"]');
+      document.querySelector('[data-act="fdgo"]').click(); out.err = FD().err;
+      document.querySelector('[data-act="fdchip"][data-g="sect"]').click(); document.querySelector('[data-act="fdchip"][data-g="dep"][data-v="92"]').click();
+      document.querySelector('[data-act="fdchip"][data-g="taille"]').click();
+      window.__u = ''; const gj = getJSON; getJSON = async (u, o) => { __u = u; return gj(u, o) };
+      document.querySelector('[data-act="fdgo"]').click(); await new Promise(r => setTimeout(r, 900)); getJSON = gj;
+      out.url = __u; out.rows = document.querySelectorAll('.fd-i').length; out.stillNoFiche = S.P.size === n0;
+      out.row1 = document.querySelector('.fd-i small')?.textContent;
+      document.querySelector('[data-act="fdadd"]').click(); await new Promise(r => setTimeout(r, 300));
+      const p = [...S.P.values()].find(x => x.ent?.siren === '111111111'); out.created = !!p && p.ws === 'emploi' && S.view === 'find'; out.cp = p?.ent?.cp;
+      out.addedBtn = /Ajoutée/.test(document.querySelector('.fd-i')?.textContent || '');
+      document.querySelector('[data-act="blanknew"]').click(); out.blank = S.P.size === n0 + 2 && S.view === 'list';
+      jobToggle(false); out.navGone = !document.querySelector('#nav [data-v="find"]'); ACT.view({ dataset: { v: 'find' } }); out.proBlocked = S.view !== 'find';
+      return out } catch (e) { return { crash: e.stack } } });
+    if (r.crash) console.log(r.crash);
+    ok(r.view === 'find' && r.noFiche && r.navBtn, '« + Nouvelle entreprise » ouvre la recherche, sans créer de fiche');
+    ok(/au moins un secteur/.test(r.err), 'message clair si aucun critère');
+    ok(/activite_principale=62\.02A/.test(r.url) && /departement=92/.test(r.url) && /tranche_effectif_salarie=11%2C12/.test(r.url) && /etat_administratif=A/.test(r.url), `filtres envoyés au registre officiel`);
+    ok(r.rows === 2 && r.stillNoFiche, '2 résultats affichés, toujours aucune fiche créée');
+    ok(/92100/.test(r.row1 || '') && /Conseil en systèmes/.test(r.row1 || '') && /20–49/.test(r.row1 || ''), `établissement du 92 affiché (${r.row1})`);
+    ok(r.created && r.cp === '92100' && r.addedBtn, 'Ajouter crée la fiche (espace emploi, bon établissement) et reste sur les résultats');
+    ok(r.blank, '« Fiche vide » reste possible');
+    ok(r.navGone && r.proBlocked, 'hors Recherche : bouton et page masqués');
+    ok(!errs.length, `aucune erreur JS (${errs.join(' | ') || 'ok'})`); await ctx.close();
   },
   async 'Fluidité (400 fiches)'(b) {
     const { pg, ctx } = await page(b, 'pc.html');

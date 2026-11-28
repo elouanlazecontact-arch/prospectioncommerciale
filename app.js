@@ -1,6 +1,6 @@
 
 "use strict";
-const APP_V=73;
+const APP_V=74;
 /* ================= Données de référence ================= */
 let STATUTS=[
  {k:'nouveau',l:'À qualifier',c:'var(--ink-3)'},{k:'contacte',l:'Contacté',c:'var(--cold)'},{k:'rappel',l:'À rappeler',c:'var(--warm)'},
@@ -521,13 +521,14 @@ function render(){applyWs();
   else if(S.view==='agenda')m.innerHTML=`<div class="today"><div class="today-in" id="agenda"></div></div>`,renderAgenda();
   else if(S.view==='team')m.innerHTML=`<div class="today"><div class="today-in wide" id="team"></div></div>`,renderTeam();
   else if(S.view==='stats')m.innerHTML=`<div class="today"><div class="today-in" id="stats"></div></div>`,renderStats();
+  else if(S.view==='find'){m.innerHTML=`<div class="today"><div class="today-in" id="find"></div></div>`;renderFind()}
   else if(S.view==='around'){m.innerHTML=`<div class="today"><div class="today-in" id="around"></div></div>`;renderAround();if(!S.gpsTried&&!A().pos&&S.mode==='terrain'){S.gpsTried=true;setTimeout(tryGps,150)}}
   else if(S.mode==='poste'){m.innerHTML=`<div class="cols"><aside class="col col-list" id="list"></aside><section class="col col-fiche" id="fiche"></section><aside class="col col-notes" id="notes"></aside></div>`;renderList();renderFiche();renderNotesOnly()}
   else{ if(S.sel&&cur()){m.innerHTML=`<section class="mono-col col-fiche" id="fiche"></section>`;renderFiche()}else{m.innerHTML=`<div class="mono-col col-list" id="list"></div>`;renderList()} }
   renderLayer();
 }
 function renderSoft(selChanged){
-  if(S.view==='today')renderToday();else if(S.view==='agenda')renderAgenda();else if(S.view==='team')renderTeam();else if(S.view==='stats')renderStats();else if(S.view==='around'){}else{renderList();
+  if(S.view==='today')renderToday();else if(S.view==='agenda')renderAgenda();else if(S.view==='team')renderTeam();else if(S.view==='stats')renderStats();else if(S.view==='around'||S.view==='find'){}else{renderList();
     if(selChanged&&!$('#fiche')?.contains(document.activeElement))renderFiche();
     if(S.sel&&!cur()){S.sel=null;render()}}
 }
@@ -625,7 +626,7 @@ function renderJobToday(el){const t=iso(today());const P=VP();const h=new Date()
   const coeur=P.filter(p=>p.cand?.interet==='Coup de cœur'&&!['gagne','perdu','ko'].includes(p.statut)).slice(0,6);
   el.innerHTML=`<div class="hello"><div><h1>${h<12?'Bonjour':h<18?'Bon après-midi':'Bonsoir'} — recherche d’emploi</h1>
     <p>${acts.length?`${acts.length} action${acts.length>1?'s':''} à faire${late?`, dont ${late} en retard`:''}.`:'Rien en retard. Une bonne journée pour décrocher des entretiens.'} <span class="job-lock">🔒 Visible par toi seul</span></p></div>
-    <div class="hacts"><button class="btn btn-p" data-act="new">+ Nouvelle entreprise</button>${S.mode==='poste'?`<button class="btn btn-g" data-act="session">📞 Session d’appels${acts.length?` <span class="hcount">${acts.length}</span>`:''}</button>`:''}<button class="btn btn-g" data-act="view" data-v="around">📍 Autour de moi</button><button class="btn btn-q" data-act="jobtoggle">← Prospection</button></div></div>
+    <div class="hacts"><button class="btn btn-p" data-act="view" data-v="find">🔎 Trouver des entreprises</button>${S.mode==='poste'?`<button class="btn btn-g" data-act="session">📞 Session d’appels${acts.length?` <span class="hcount">${acts.length}</span>`:''}</button>`:''}<button class="btn btn-g" data-act="view" data-v="around">📍 Autour de moi</button><button class="btn btn-q" data-act="jobtoggle">← Prospection</button></div></div>
   <div class="dk">
     <div class="dk-t main"><span class="k">Entretiens obtenus ce mois</span><span class="v num">${itv}<small> / ${obj}</small></span><div class="bar"><i style="width:${Math.min(100,itv/obj*100)}%"></i></div><span class="s">${itv>=obj?'Objectif atteint 🎯':`Encore ${obj-itv} pour l’objectif`}</span></div>
     <button class="dk-t" data-act="filter" data-v="contacte"><span class="k">Candidatures</span><span class="v num">${sent}</span><span class="s">dont ${sentMo} ce mois →</span></button>
@@ -648,7 +649,7 @@ function renderJobToday(el){const t=iso(today());const P=VP();const h=new Date()
       ${coeur.length?`<div class="card"><h2>💜 Coups de cœur</h2>${coeur.map(p=>`<button class="todo" data-act="open" data-id="${p.id}"><span class="tdot" data-t="chaud"></span><span style="min-width:0"><div class="t">${esc(displayName(p))}</div><div class="n">${esc([ST[p.statut]?.l,p.cand?.poste,p.ent?.ville].filter(Boolean).join(' · '))}</div></span><span class="due ${dueClass(nextAction(p))}">${esc(nextAction(p)?fmtDate(nextAction(p).date):'—')}</span></button>`).join('')}</div>`:''}
     </div>
   </div>`}
-function emptyStart(){if(JOB())return `<div class="empty"><h3>Aucune entreprise pour l’instant</h3><span>Ajoute les entreprises qui t’intéressent : tape le nom ou colle un SIRET, la fiche se remplit depuis le registre officiel. Tu peux aussi repérer celles autour de toi.</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn btn-p" data-act="new">+ Première entreprise</button><button class="btn btn-g" data-act="view" data-v="around">📍 Autour de moi</button></div></div>`;return `<div class="empty"><h3>Ton radar est vide</h3><span>Crée ta première fiche : tape le nom ou colle un SIRET, l'outil remplit le reste.</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn btn-p" data-act="new">+ Premier prospect</button><button class="btn btn-g" data-act="seed">Voir 3 exemples</button></div></div>`}
+function emptyStart(){if(JOB())return `<div class="empty"><h3>Aucune entreprise pour l’instant</h3><span>Ajoute les entreprises qui t’intéressent : tape le nom ou colle un SIRET, la fiche se remplit depuis le registre officiel. Tu peux aussi repérer celles autour de toi.</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn btn-p" data-act="view" data-v="find">🔎 Trouver des entreprises</button><button class="btn btn-g" data-act="view" data-v="around">📍 Autour de moi</button></div></div>`;return `<div class="empty"><h3>Ton radar est vide</h3><span>Crée ta première fiche : tape le nom ou colle un SIRET, l'outil remplit le reste.</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn btn-p" data-act="new">+ Premier prospect</button><button class="btn btn-g" data-act="seed">Voir 3 exemples</button></div></div>`}
 function todoRow({p,a}){const c=dueClass(a);return `<button class="todo" data-act="open" data-id="${p.id}" data-tab="suivi"><span class="atype">${esc(a.type)}</span><span style="min-width:0"><div class="t">${esc(displayName(p))}</div><div class="n">${esc([a.note,p.contacts?.[0]&&[p.contacts[0].prenom,p.contacts[0].nom].filter(Boolean).join(' '),fmtTel(p.contacts?.[0]?.tel||p.contacts?.[0]?.mobile||p.ent?.tel)].filter(Boolean).join(' · '))}</div></span><span class="due ${c}">${esc(c==='late'?fmtDate(a.date):a.heure||fmtDate(a.date))}</span></button>`}
 
 /* ================= Agenda ================= */
@@ -702,7 +703,7 @@ function regSugHtml(){const q=regSugWanted();if(!q)return'';const st=REGQ.get(q.
 async function regSugFetch(q){const k=q.toLowerCase();if(REGQ.has(k))return;const st={busy:true,res:[]};REGQ.set(k,st);
   try{st.res=rankRes(await reSearch(q,{per_page:12}),q,'').filter(r=>r.etat_administratif!=='C').slice(0,5)}catch(e){st.err=e?.fr||'Registre indisponible pour le moment.'}
   st.busy=false;if(regSugWanted().toLowerCase()===k){const el=$('#regsug');if(el)el.outerHTML=regSugHtml()}}
-async function regCreate(r,{open=true}={}){const p=blank(S.mode==='poste'?'tel':'terrain');applyRe(p,r,{});const e=pickEtab(r,{});if(e?.latitude)p.geo={lat:+e.latitude,lon:+e.longitude};
+async function regCreate(r,{open=true,hint={}}={}){const p=blank(S.mode==='poste'?'tel':'terrain');applyRe(p,r,hint);const e=pickEtab(r,hint);if(e?.latitude)p.geo={lat:+e.latitude,lon:+e.longitude};
   p.journal.push({id:rid(),date:new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,19),canal:'note',issue:'Créée depuis la recherche',texte:''});
   S.P.set(p.id,p);touch(p);if(open){S.q='';if($('#q'))$('#q').value='';openFiche(p.id,'ent')}findPhone(p,{silent:true}).then(()=>{if(S.sel===p.id){renderFiche();renderNotesOnly()}renderList()}).catch(()=>{});return p}
 /* « À traiter » : aucune note, aucun appel / visite, statut jamais changé */
@@ -874,6 +875,66 @@ function suiviHtml(p){
    </div></div>`}
 
 
+
+/* ================= Recherche d'emploi : trouver des entreprises (registre officiel, sans créer de fiche) ================= */
+const FD_SECT=[
+ ['ESN / conseil informatique',['62.02A','62.01Z','62.03Z','62.09Z','62.02B']],
+ ['Éditeurs de logiciels / SaaS',['58.29A','58.29B','58.29C']],
+ ['Cloud / hébergement / data',['63.11Z','63.12Z']],
+ ['Télécom / opérateurs',['61.10Z','61.20Z','61.30Z','61.90Z']],
+ ['Distribution IT & télécom',['46.51Z','46.52Z']],
+ ['Bureautique / impression',['46.66Z','77.33Z']],
+ ['Maintenance informatique',['95.11Z']],
+ ['Conseil en gestion',['70.22Z']],
+ ['Ingénierie / études techniques',['71.12B']],
+ ['Cabinets de recrutement / intérim',['78.10Z','78.20Z']]];
+const FD_NAF={'62.01Z':'Programmation informatique','62.02A':'Conseil en systèmes et logiciels informatiques','62.02B':'Tierce maintenance de systèmes informatiques','62.03Z':'Gestion d’installations informatiques','62.09Z':'Autres activités informatiques','58.29A':'Édition de logiciels système et de réseau','58.29B':'Édition de logiciels outils de développement','58.29C':'Édition de logiciels applicatifs','63.11Z':'Traitement de données, hébergement','63.12Z':'Portails internet','61.10Z':'Télécommunications filaires','61.20Z':'Télécommunications sans fil','61.30Z':'Télécommunications par satellite','61.90Z':'Autres télécommunications','46.51Z':'Commerce de gros d’ordinateurs et de logiciels','46.52Z':'Commerce de gros de composants électroniques et télécom','46.66Z':'Commerce de gros de machines de bureau','77.33Z':'Location de machines de bureau et de matériel informatique','95.11Z':'Réparation d’ordinateurs et d’équipements périphériques','70.22Z':'Conseil pour les affaires et la gestion','71.12B':'Ingénierie, études techniques','78.10Z':'Agences de placement de main-d’œuvre','78.20Z':'Travail temporaire'};
+const FD_DEP=[['75','Paris'],['92','Hauts-de-Seine'],['93','Seine-Saint-Denis'],['94','Val-de-Marne'],['95','Val-d’Oise'],['78','Yvelines'],['91','Essonne'],['77','Seine-et-Marne']];
+const FD_TAILLE=[['10–49 sal.',['11','12']],['50–249 sal.',['21','22','31']],['250–999 sal.',['32','41']],['1 000 sal. et +',['42','51','52','53']]];
+const FD_EFF={'00':'0 salarié','01':'1–2 sal.','02':'3–5 sal.','03':'6–9 sal.','11':'10–19 sal.','12':'20–49 sal.','21':'50–99 sal.','22':'100–199 sal.','31':'200–249 sal.','32':'250–499 sal.','41':'500–999 sal.','42':'1 000–1 999 sal.','51':'2 000–4 999 sal.','52':'5 000–9 999 sal.','53':'10 000 sal. et +'};
+function FD(){if(!S.fd)S.fd={q:'',sect:[],dep:[],taille:[],cp:'',...lsGet(LK()+'-fd',{}),res:[],page:0,total:0,busy:false,err:'',added:{}};return S.fd}
+function fdEtab(r,f){const ets=(r.matching_etablissements||[]).filter(e=>e.etat_administratif!=='F');
+  const ok=e=>{const cp=addrOf(e).cp||e.code_postal||'';return (!f.dep.length||f.dep.some(d=>cp.startsWith(d)))&&(!f.cpList.length||f.cpList.includes(cp))};
+  return ets.find(e=>e.est_siege&&ok(e))||ets.find(ok)||ets[0]||r.siege}
+function fdUrl(f,page){const u=new URL(RE+'/search');const q=f.q.trim();if(q)u.searchParams.set('q',q);
+  const naf=[...new Set(f.sect.flatMap(k=>FD_SECT.find(x=>x[0]===k)?.[1]||[]))];if(naf.length)u.searchParams.set('activite_principale',naf.join(','));
+  if(f.cpList.length)u.searchParams.set('code_postal',f.cpList.join(','));else if(f.dep.length)u.searchParams.set('departement',f.dep.join(','));
+  const tr=[...new Set(f.taille.flatMap(k=>FD_TAILLE.find(x=>x[0]===k)?.[1]||[]))];if(tr.length)u.searchParams.set('tranche_effectif_salarie',tr.join(','));
+  u.searchParams.set('etat_administratif','A');u.searchParams.set('limite_matching_etablissements','10');u.searchParams.set('per_page','25');u.searchParams.set('page',String(page));return u.toString()}
+async function fdRun(more){const f=FD();fdRead();f.cpList=String(f.cp||'').match(/\b\d{5}\b/g)||[];
+  if(!f.q.trim()&&!f.sect.length&&!f.dep.length&&!f.cpList.length){f.err='Choisis au moins un secteur, un lieu ou un mot-clé.';renderFind();return}
+  if(f.q.trim()&&f.q.trim().length<3){f.err='Tape au moins 3 lettres.';renderFind();return}
+  lsSet(LK()+'-fd',{q:f.q,sect:f.sect,dep:f.dep,taille:f.taille,cp:f.cp});
+  const page=more?f.page+1:1;f.busy=true;f.err='';if(!more){f.res=[];f.total=0}renderFind();
+  try{const j=await getJSON(fdUrl(f,page));f.page=page;f.total=j?.total_results||0;f.pages=j?.total_pages||0;f.res=[...f.res,...(j?.results||[])]}
+  catch(e){f.err=e?.fr||'Le registre des entreprises ne répond pas pour le moment. Réessaie dans un instant.'}
+  f.busy=false;renderFind()}
+function fdRead(){const f=FD();const q=$('#fd-q'),c=$('#fd-cp');if(q)f.q=q.value;if(c)f.cp=c.value}
+function renderFind(){const el=$('#find');if(!el)return;const f=FD();const known=VP().length;
+  const chip=(grp,k)=>`<button class="chip" data-act="fdchip" data-g="${grp}" data-v="${esc(k)}" aria-pressed="${f[grp].includes(k)}">${esc(grp==='dep'?(FD_DEP.find(x=>x[0]===k)?.[1]||k)+' ('+k+')':k)}</button>`;
+  el.innerHTML=`<div class="hello"><div><h1>🔎 Trouver des entreprises</h1><p>Cherche dans le registre officiel des entreprises françaises <b>sans créer de fiche</b>. Ajoute seulement celles qui t’intéressent à ta recherche.</p></div>
+    <div class="hacts"><button class="btn btn-g" data-act="view" data-v="list">Mes entreprises (${known})</button><button class="btn btn-q" data-act="blanknew">+ Fiche vide</button></div></div>
+   <div class="card fd-form">
+    <div class="f"><label for="fd-q">Nom, activité ou mot-clé <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink-3)">(facultatif)</span></label><input class="in" id="fd-q" value="${esc(f.q)}" placeholder="ex. cybersécurité, ESN, Capgemini, téléphonie…" autocomplete="off"></div>
+    <div class="f"><span class="lab">Secteur</span><div class="chips">${FD_SECT.map(x=>chip('sect',x[0])).join('')}</div></div>
+    <div class="f"><span class="lab">Où</span><div class="chips">${FD_DEP.map(x=>chip('dep',x[0])).join('')}</div>
+      <input class="in" id="fd-cp" value="${esc(f.cp||'')}" placeholder="ou un ou plusieurs codes postaux : 92600, 92110…" inputmode="numeric" style="margin-top:6px"></div>
+    <div class="f"><span class="lab">Taille</span><div class="chips">${FD_TAILLE.map(x=>chip('taille',x[0])).join('')}</div></div>
+    <div class="ident-row"><button class="btn btn-p" data-act="fdgo" ${f.busy?'disabled':''}>${f.busy&&!f.res.length?'Recherche…':'Rechercher'}</button>${f.sect.length||f.dep.length||f.taille.length||f.q||f.cp?`<button class="btn btn-q btn-s" data-act="fdclear">Effacer les critères</button>`:''}<span class="fd-src">Source : registre public des entreprises (INSEE / RNE, via recherche-entreprises.api.gouv.fr)</span></div>
+    ${f.err?`<div class="warnbox"><b>Oups</b><span>${esc(f.err)}</span></div>`:''}
+   </div>
+   ${f.res.length||f.total?`<div class="card"><h2>${f.total.toLocaleString('fr-FR')} entreprise${f.total>1?'s':''} trouvée${f.total>1?'s':''} <span class="lbl">${f.res.length} affichée${f.res.length>1?'s':''}</span></h2>
+     ${f.res.length?`<div class="fd-list">${f.res.map((r,i)=>fdRow(r,i,f)).join('')}</div>`:''}
+     ${f.page<f.pages?`<button class="btn btn-g" data-act="fdmore" ${f.busy?'disabled':''} style="align-self:center">${f.busy?'Chargement…':'Voir 25 de plus'}</button>`:''}</div>`
+   :!f.busy&&f.page?`<div class="card"><div class="empty">Aucune entreprise active ne correspond. Élargis la zone ou retire un critère.</div></div>`:''}`;
+}
+function fdRow(r,i,f){const e=fdEtab(r,f)||{};const a=addrOf(e);const d=dupOf(e.siret||r.siege?.siret||r.siren)||(f.added[r.siren]&&S.P.get(f.added[r.siren]));
+  const act=FD_NAF[r.activite_principale]||nafLabel(nafFmt(r.activite_principale))||'';
+  const info=[[a.cp,niceCase(a.ville||'')].filter(Boolean).join(' '),act,FD_EFF[r.tranche_effectif_salarie],r.categorie_entreprise,(r.nombre_etablissements_ouverts||0)>1?r.nombre_etablissements_ouverts+' établissements':''].filter(Boolean);
+  return `<div class="fd-i"><span class="fd-t"><b>${esc(nameOf(r))}</b><small>${esc(info.join(' · '))}</small></span>
+   <span class="fd-b"><a class="btn btn-q btn-s" href="https://annuaire-entreprises.data.gouv.fr/entreprise/${esc(r.siren)}" target="_blank" rel="noopener" title="Fiche officielle (dirigeants, finances)">Infos</a>
+   ${d?`<button class="btn btn-g btn-s" data-act="open" data-id="${d.id}">✓ Ajoutée · ouvrir</button>`:`<button class="btn btn-p btn-s" data-act="fdadd" data-i="${i}">+ Ajouter</button>`}</span></div>`}
+
 /* ================= Recherche d'emploi : liens utiles (offres, personnes, actus) ================= */
 const urlOk=u=>/^https?:\/\//i.test(String(u||'').trim())?String(u).trim():/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(String(u||'').trim())?'https://'+String(u).trim():'';
 function jobLinks(p){const nm=p.ent?.enseigne||p.ent?.nom||'';const q=encodeURIComponent(nm);const v=encodeURIComponent(p.ent?.ville||'');const L=[];
@@ -930,7 +991,8 @@ function applyWs(){applyDomain();const w=curWs();const r=document.documentElemen
   if(w.c){r.style.setProperty('--accent',w.c);r.style.setProperty('--accent-2',w.c);r.style.setProperty('--accent-soft',`color-mix(in srgb, ${w.c} 16%, var(--surface, #fff))`)}else['--accent','--accent-2','--accent-soft'].forEach(k=>r.style.removeProperty(k));
   const sm=$('.brand small');if(sm)sm.innerHTML=`<button class="ws-btn" data-act="wsmenu" title="Changer d’espace de travail">${esc(w.name)} <span aria-hidden="true">▾</span></button>`;
   document.body.dataset.ws=w.id;document.body.classList.toggle('job',JOB());document.title=`Radar · ${w.name}`;
-  const pe=$('.tabbar .plus em');if(pe)pe.textContent=JOB()?'Ajouter':'Visite';for(const b of $$('[data-act="view"][data-v="list"]')){const t=[...b.childNodes].reverse().find(n=>n.nodeType===3&&n.textContent.trim());if(t)t.textContent=JOB()?'Entreprises':'Prospects'}}
+  const pe=$('.tabbar .plus em');if(pe)pe.textContent=JOB()?'Trouver':'Visite';
+  {const nv=$('#nav');if(nv){let fb=nv.querySelector('[data-v="find"]');if(JOB()&&!fb){fb=document.createElement('button');fb.dataset.act='view';fb.dataset.v='find';fb.textContent='🔎 Trouver';const ref=nv.querySelector('[data-v="list"]');ref?ref.after(fb):nv.append(fb)}else if(!JOB()&&fb)fb.remove()}if(!JOB()&&S.view==='find')S.view='today'}for(const b of $$('[data-act="view"][data-v="list"]')){const t=[...b.childNodes].reverse().find(n=>n.nodeType===3&&n.textContent.trim());if(t)t.textContent=JOB()?'Entreprises':'Prospects'}}
 function wsCount(id){let n=0;for(const p of S.P.values())if(wsOf(p)===id&&(!p._owner||p._owner===USER?.id))n++;return n}
 function wsHtml(){const L=wsList(),c=curWs();const ed=S.wsEdit;
  return `<div class="modal" data-act="wsx"><div class="wsm"><h2>Espaces de travail</h2>
@@ -1041,10 +1103,15 @@ function setField(path,v){const p=cur();if(!p)return;markManual(p,path);if(path=
   touch(p);refreshMeta()}
 
 const ACT={
+ fdchip:b=>{fdRead();const f=FD();const g=b.dataset.g,v=b.dataset.v;f[g]=f[g].includes(v)?f[g].filter(x=>x!==v):[...f[g],v];if(g==='dep'&&f[g].length)f.cp='';renderFind()},
+ fdgo:()=>fdRun(false),fdmore:()=>fdRun(true),
+ fdclear:()=>{const f=FD();Object.assign(f,{q:'',sect:[],dep:[],taille:[],cp:'',res:[],page:0,total:0,err:''});lsSet(LK()+'-fd',{});renderFind()},
+ fdadd:async b=>{const f=FD();const r=f.res[+b.dataset.i];if(!r)return;const e=fdEtab(r,f);b.disabled=true;const p=await regCreate(r,{open:false,hint:e?.siret?{siret:e.siret}:{}});f.added[r.siren]=p.id;renderFind();toast(`${nameOf(r)} ajoutée à ta recherche`,()=>{removeProspect(p.id);delete f.added[r.siren];renderFind()})},
  jobtoggle:()=>jobToggle(),
  jobrel:b=>{const p=cur();if(!p)return;const d=iso(bizDays(today(),+b.dataset.v||5));if(addAction(p,{type:'Relance',date:d,heure:'',note:p.cand?.poste?'Relancer la candidature : '+p.cand.poste:'Relancer la candidature'})){touch(p);renderFiche();renderList();toast(`Relance prévue ${fmtDate(d)}`)}else toast('Une relance est déjà prévue ce jour-là')},
- view:b=>{if(JOB()&&b.dataset.v==='team')return;S.view=b.dataset.v;if(S.mode==='terrain'&&S.view==='list')S.sel=null;S.sheet=false;render()},
- new:()=>newProspect(),
+ view:b=>{if(JOB()&&b.dataset.v==='team')return;if(!JOB()&&b.dataset.v==='find')return;S.view=b.dataset.v;if(S.mode==='terrain'&&S.view==='list')S.sel=null;S.sheet=false;render()},
+ new:()=>{if(JOB()&&S.view!=='find'){S.sel=null;S.view='find';S.sheet=false;render();setTimeout(()=>$('#fd-q')?.focus(),40);return}newProspect()},
+ blanknew:()=>newProspect(),
  open:b=>openFiche(b.dataset.id,b.dataset.tab),
  selmode:()=>{S.selMode=!S.selMode;S.picked=new Set();S.confirmBulk=false;if(S.mode==='terrain')S.sel=null;renderList()},
  pick1:b=>{const id=b.dataset.id;S.picked.has(id)?S.picked.delete(id):S.picked.add(id);S.confirmBulk=false;renderList()},
@@ -2946,6 +3013,7 @@ document.addEventListener('change',e=>{const el=e.target;
   if(el.dataset.fcol!=null&&S.fimp){const j=+el.dataset.fcol,k=el.value;if(k&&k!=='note')S.fimp.map=S.fimp.map.map((x,i)=>i!==j&&x===k?'':x);S.fimp.map[j]=k;renderLayer();return}
   if(el.dataset.k==='ent.siret'||el.dataset.k==='ent.siren'){el.value=fmtSiret(el.value);renderFiche()}if(el.dataset.def==='c.decideur')$('#tabbody').innerHTML=tabBody(cur())});
 document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&(e.target?.id==='fd-q'||e.target?.id==='fd-cp')){e.preventDefault();fdRun(false);return}
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)||document.activeElement?.isContentEditable;
   if($('#sugg')&&!$('#sugg').hidden&&document.activeElement===SG.input){
     if(e.key==='ArrowDown'&&SG.items.length){e.preventDefault();SG.idx=(SG.idx+1)%SG.items.length;sgMark();return}

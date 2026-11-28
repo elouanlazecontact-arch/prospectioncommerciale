@@ -67,7 +67,7 @@ Envoie l'adresse `https://TON-PSEUDO.github.io/radar/` à chaque commercial. La 
 
 **Changer d'admin principal** : exécute une fois le fichier `supabase-changer-admin-principal.sql` dans Supabase. Ensuite, dans l'onglet **Équipe**, l'admin principal voit « Nommer admin principal » sur chaque compte. Le nouveau devient admin principal, l'ancien reste admin. Il n'y a toujours qu'un seul admin principal.
 
-**Onglet « Recherche » (recherche d'emploi, admin principal uniquement)** : bouton « 🎯 Recherche » dans la barre du haut (sur téléphone : menu « ••• »). C'est un espace à part : fiches, agenda, statistiques et mails séparés de la prospection, avec des onglets adaptés (Entreprise, Candidature, Contacts, Suivi), des statuts de candidature et des mails tout prêts (candidature, relance, remerciement…). Exécute une fois `supabase-recherche-emploi.sql` : ces fiches deviennent illisibles pour les autres admins.
+**Onglet « Recherche » (recherche d'emploi, admin principal uniquement)** : bouton « 🎯 Recherche » dans la barre du haut (sur téléphone : menu « ••• »). C'est un espace à part : fiches, agenda, statistiques et mails séparés de la prospection, avec des onglets adaptés (Entreprise, Candidature, Contacts, Suivi), des statuts de candidature et des mails tout prêts (candidature, relance, remerciement…). La page **🔎 Trouver** cherche dans le registre officiel par secteur, lieu et taille, sans créer de fiche : tu ajoutes seulement les entreprises qui t'intéressent. Exécute une fois `supabase-recherche-emploi.sql` : ces fiches deviennent illisibles pour les autres admins.
 
 Quand toute l'équipe est inscrite, tu peux fermer les inscriptions : **Authentication → Sign In / Providers**, décoche « Allow new users to sign up ».
 
