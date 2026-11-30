@@ -1,6 +1,6 @@
 
 "use strict";
-const APP_V=74;
+const APP_V=75;
 /* ================= Données de référence ================= */
 let STATUTS=[
  {k:'nouveau',l:'À qualifier',c:'var(--ink-3)'},{k:'contacte',l:'Contacté',c:'var(--cold)'},{k:'rappel',l:'À rappeler',c:'var(--warm)'},
@@ -221,6 +221,7 @@ const JOB_OUT={
   {k:'nrp',l:'Répondeur / NRP',key:'1',a:{type:'Rappel',in:1},retry:true},
   {k:'barrage',l:'Standard / barrage',key:'2',a:{type:'Rappel',in:1},retry:true},
   {k:'rappel',l:'Rappel demandé',key:'3',statut:'rappel',a:{type:'Rappel',in:1},ask:true},
+  {k:'transmis',l:'Transmission de contact',statut:'rappel',temp:'tiede',a:{type:'Relance',in:3}},/* j'ai laissé mes coordonnées pour être recontacté */
   {k:'doc',l:'CV à envoyer',key:'4',statut:'rappel',a:{type:'Mail',in:0}},
   {k:'cand',l:'Candidature envoyée',key:'5',statut:'contacte',a:{type:'Relance',in:5}},
   {k:'rdv',l:'Entretien obtenu',key:'6',statut:'rdv',temp:'chaud',a:{type:'RDV',in:2},ask:true,cls:'rdv'},
@@ -1659,7 +1660,7 @@ async function commitNote(p,text,o,ask){
   if(text)j.propre=cleanNote(text);const had=new Set((p.actions||[]).map(a=>a.id));let defAct=null;
   if(S.call&&S.call.id===p.id&&o){const s=Math.floor((Date.now()-S.call.t0)/1000);j.duree=`${pad(Math.floor(s/60))}:${pad(s%60)}`;S.call=null}
   if(o){if(o.statut)setStatut(p,(RANK[o.statut]>=RANK[p.statut]||['ko','perdu'].includes(o.statut)||p.statut==='nouveau'||(wsOf(p)==='emploi'&&o.k==='cand'&&RANK[p.statut]<3))?o.statut:p.statut);if(o.temp)p.temperature=o.temp;
-    if(o.a){const n0=(p.actions||[]).length;const rs=o.retry&&!ask?retrySlot(p):null;const date=ask?.date||rs?.date||iso(bizDays(today(),o.a.in));const note=[o.k==='rdv'&&ask?.lieu,o.k==='doc'?(JOB()?'Envoyer le CV':'Envoyer la documentation'):'',o.k==='cand'&&JOB()?'Relancer la candidature':'',o.l].filter(Boolean)[0];addAction(p,{type:o.a.type,date,heure:ask?.heure||rs?.heure||'',retry:o.retry?(o.k==='nrp'?'NRP':o.l):undefined,note:o.k==='rdv'?`RDV ${ask?.lieu||''}`.trim():o.retry?`${o.k==='nrp'?'NRP':o.l} — speech à faire`:note});if(!ask&&(p.actions||[]).length>n0){defAct=p.actions.at(-1);p.actions=p.actions.filter(a=>a!==defAct)}}
+    if(o.a){const n0=(p.actions||[]).length;const rs=o.retry&&!ask?retrySlot(p):null;const date=ask?.date||rs?.date||iso(bizDays(today(),o.a.in));const note=[o.k==='rdv'&&ask?.lieu,o.k==='doc'?(JOB()?'Envoyer le CV':'Envoyer la documentation'):'',o.k==='cand'&&JOB()?'Relancer la candidature':'',o.k==='transmis'?'Relancer si pas de retour (coordonnées transmises)':'',o.l].filter(Boolean)[0];addAction(p,{type:o.a.type,date,heure:ask?.heure||rs?.heure||'',retry:o.retry?(o.k==='nrp'?'NRP':o.l):undefined,note:o.k==='rdv'?`RDV ${ask?.lieu||''}`.trim():o.retry?`${o.k==='nrp'?'NRP':o.l} — speech à faire`:note});if(!ask&&(p.actions||[]).length>n0){defAct=p.actions.at(-1);p.actions=p.actions.filter(a=>a!==defAct)}}
     if(o.k==='cand'&&JOB()){p.cand=p.cand||{};if(!p.cand.envoi)p.cand.envoi=iso(today())}
     if(o.k==='rdv'&&ask){j.issue=`${JOB()?'Entretien obtenu':'RDV pris'} · ${fmtDate(ask.date)}${ask.heure?' '+ask.heure:''}${ask.lieu?' · '+ask.lieu:''}`}}
   lsSet('radar-draft-'+p.id,null);if($('#note-in'))$('#note-in').value='';

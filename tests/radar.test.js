@@ -263,6 +263,8 @@ const T = {
       mailOpen(p.id); out.mailK = S.mail.k; out.mailTo = S.mail.subject; out.gmail = !!document.querySelector('[data-act="mailgo"][data-v="gmail"]');
       out.noFake = !/Data Links/.test(S.mail.body); S.mail = null; renderLayer();
       const o = OUT.poste.find(x => x.k === 'cand'); await commitNote(p, '', o); out.statutAfter = p.statut;
+      { const q = blank('tel'); q.ws = 'emploi'; q.ent = { nom: 'Société Transmis' }; S.P.set(q.id, q); openFiche(q.id, 'ent'); out.trBtn = !!document.querySelector('[data-act="out"][data-v="transmis"]')?.textContent.includes('Transmission de contact');
+        await commitNote(q, '', OUT.poste.find(x => x.k === 'transmis')); out.trStatut = q.statut; out.trIssue = (q.journal || []).at(-1)?.issue; out.trAct = (q.actions || []).some(a => !a.fait && a.type === 'Relance' && /coordonnées transmises/.test(a.note || '')) }
       out.outsJob = OUT.poste.map(x => x.l).includes('Entretien obtenu');
       const a = { id: 'x', type: 'RDV', date: iso(bizDays(today(), 2)), heure: '10:00', note: 'RDV Visio' }; p.actions.push(a);
       let opened = 0; const wo = window.open; window.open = () => { opened++; return null }; addToCal(p, a); window.open = wo; out.noAutoOutlook = opened === 0 && S.calMsg?.pid === p.id;
@@ -283,6 +285,7 @@ const T = {
     ok(r.candHead && r.offerLink && r.noCr, 'onglet Candidature : mail, relance, liens offres / LinkedIn');
     ok(r.mailK === 'relance' && r.gmail && r.noFake, `mails de candidature (${r.mailK} : ${r.mailTo}), Gmail proposé, rien sur Data Links`);
     ok(r.statutAfter === 'contacte', 'issue « Candidature envoyée » → statut mis à jour');
+    ok(r.trBtn && r.trStatut === 'rappel' && r.trIssue === 'Transmission de contact' && r.trAct, `issue « Transmission de contact » : bouton, statut À relancer, relance planifiée (${r.trStatut} · ${r.trIssue})`);
     ok(r.noAutoOutlook && /^Entretien/.test(r.calTitle), `entretien jamais envoyé automatiquement dans l’Outlook du travail (${r.calTitle})`);
     ok(r.back, 'retour à la prospection : onglets et statuts d’origine');
     ok(r.teamNoJob, 'statistiques d’équipe : les fiches de recherche ne comptent pas');
