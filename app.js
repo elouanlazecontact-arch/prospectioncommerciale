@@ -1,6 +1,6 @@
 
 "use strict";
-const APP_V=75;
+const APP_V=76;
 /* ================= Données de référence ================= */
 let STATUTS=[
  {k:'nouveau',l:'À qualifier',c:'var(--ink-3)'},{k:'contacte',l:'Contacté',c:'var(--cold)'},{k:'rappel',l:'À rappeler',c:'var(--warm)'},
@@ -232,6 +232,7 @@ const JOB_OUT={
  terrain:[
   {k:'cand',l:'CV déposé',statut:'contacte',a:{type:'Relance',in:5}},
   {k:'decideur',l:'Recruteur rencontré',statut:'rappel',temp:'tiede',a:{type:'Rappel',in:2}},
+  {k:'transmis',l:'Coordonnées laissées',statut:'rappel',temp:'tiede',a:{type:'Relance',in:3}},
   {k:'repasser',l:'Repasser',a:{type:'Visite',in:7},ask:true},
   {k:'rdv',l:'Entretien obtenu',statut:'rdv',temp:'chaud',a:{type:'RDV',in:2},ask:true,cls:'rdv'},
   {k:'ko',l:'Pas de poste',statut:'ko',temp:'froid',cls:'ko'},
