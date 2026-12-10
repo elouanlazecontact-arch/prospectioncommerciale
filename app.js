@@ -1,6 +1,6 @@
 
 "use strict";
-const APP_V=76;
+const APP_V=77;
 /* ================= Données de référence ================= */
 let STATUTS=[
  {k:'nouveau',l:'À qualifier',c:'var(--ink-3)'},{k:'contacte',l:'Contacté',c:'var(--cold)'},{k:'rappel',l:'À rappeler',c:'var(--warm)'},
@@ -439,12 +439,13 @@ function renderStore(){const el=$('#store');if(!el)return;let s,t,tip='';
   el.dataset.s=s;el.querySelector('span').textContent=t;el.title=tip}
 /* ---------- Compte ---------- */
 async function initStore(){
+  const recov=/type=recovery/.test(location.hash);
   if(CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase){
     try{SB=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'radar-auth'}});
       const {data}=await SB.auth.getSession();USER=data?.session?.user||null;
-      SB.auth.onAuthStateChange((ev,sess)=>{const u=sess?.user||null;if((u?.id||null)!==(USER?.id||null)){USER=u;onUser()}})}
+      SB.auth.onAuthStateChange((ev,sess)=>{const u=sess?.user||null;if((u?.id||null)!==(USER?.id||null)){USER=u;onUser()}if(ev==='PASSWORD_RECOVERY'){S.authMode='newpass';showAuth()}})}
     catch(e){SB=null}}
-  onUser()}
+  onUser();if(SB&&recov&&USER){S.authMode='newpass';showAuth()}}
 function onUser(){setTimeout(()=>{try{cleanAllContacts();const n=syncAllLinks();try{autoFollow()}catch(e){console.warn(e)}if(n)toast(`${n} fiche${n>1?'s':''} complétée${n>1?'s':''} grâce aux fiches liées (même entreprise)`)}catch(e){console.warn(e)}},2500);
   if(SB&&!USER){showAuth();return}
   hideAuth();loadLocal();try{cleanAllContacts()}catch(e){console.warn(e)}
@@ -453,26 +454,27 @@ function onUser(){setTimeout(()=>{try{cleanAllContacts();const n=syncAllLinks();
   render();renderStore();if(SB&&USER){pullAll().then(pushQueue);subscribe();loadRole()}}
 function showAuth(m){const el=$('#auth');el.hidden=false;S.authMode=S.authMode||'login';
   el.innerHTML=`<div class="auth-card"><div class="brand" style="font-size:24px">${$('.brand svg').outerHTML}Radar <small>Data Links</small></div>
-   <h1>${S.authMode==='signup'?'Créer ton compte':S.authMode==='reset'?'Mot de passe oublié':'Connexion'}</h1>
-   <p>${S.authMode==='signup'?'Un compte par commercial : tes fiches restent privées et suivent sur ton PC et ton téléphone.':S.authMode==='reset'?'Tu vas recevoir un lien pour choisir un nouveau mot de passe.':'Les mêmes identifiants sur l’appli PC et l’appli téléphone.'}</p>
+   <h1>${S.authMode==='newpass'?'Nouveau mot de passe':S.authMode==='signup'?'Créer ton compte':S.authMode==='reset'?'Mot de passe oublié':'Connexion'}</h1>
+   <p>${S.authMode==='newpass'?'Choisis ton nouveau mot de passe (8 caractères minimum). Il servira pour Radar et pour le CRM LazeOne.':S.authMode==='signup'?'Un compte par commercial : tes fiches restent privées et suivent sur ton PC et ton téléphone.':S.authMode==='reset'?'Tu vas recevoir un lien pour choisir un nouveau mot de passe.':'Les mêmes identifiants sur l’appli PC et l’appli téléphone.'}</p>
    <form id="auth-form" autocomplete="on">
-    <div class="f"><label for="au-mail">Email professionnel</label><input class="in" id="au-mail" type="email" autocomplete="username" required value="${esc(lsGet('radar-last-email',''))}"></div>
-    ${S.authMode!=='reset'?`<div class="f"><label for="au-pass">Mot de passe</label><input class="in" id="au-pass" type="password" autocomplete="${S.authMode==='signup'?'new-password':'current-password'}" minlength="6" required></div>`:''}
-    <button class="btn btn-p" type="submit" style="width:100%;height:44px">${S.authMode==='signup'?'Créer mon compte':S.authMode==='reset'?'Envoyer le lien':'Se connecter'}</button>
+    ${S.authMode==='newpass'?`<div class="f"><label for="au-pass">Nouveau mot de passe</label><input class="in" id="au-pass" type="password" autocomplete="new-password" minlength="8" required></div><div class="f"><label for="au-pass2">Confirme le mot de passe</label><input class="in" id="au-pass2" type="password" autocomplete="new-password" minlength="8" required></div>`:`<div class="f"><label for="au-mail">Email professionnel</label><input class="in" id="au-mail" type="email" autocomplete="username" required value="${esc(lsGet('radar-last-email',''))}"></div>`}
+    ${S.authMode!=='reset'&&S.authMode!=='newpass'?`<div class="f"><label for="au-pass">Mot de passe</label><input class="in" id="au-pass" type="password" autocomplete="${S.authMode==='signup'?'new-password':'current-password'}" minlength="6" required></div>`:''}
+    <button class="btn btn-p" type="submit" style="width:100%;height:44px">${S.authMode==='newpass'?'Enregistrer le mot de passe':S.authMode==='signup'?'Créer mon compte':S.authMode==='reset'?'Envoyer le lien':'Se connecter'}</button>
    </form>
    <div class="ai" id="au-msg" ${m?'':'hidden'}>${esc(m||'')}</div>
-   <div class="auth-links">${S.authMode!=='login'?'<button class="btn btn-q" data-act="authmode" data-v="login">J’ai déjà un compte</button>':'<button class="btn btn-q" data-act="authmode" data-v="signup">Créer un compte</button><button class="btn btn-q" data-act="authmode" data-v="reset">Mot de passe oublié</button>'}</div></div>`;
-  $('#auth-form').addEventListener('submit',authSubmit);setTimeout(()=>($('#au-mail').value?$('#au-pass'):$('#au-mail'))?.focus(),30)}
+   <div class="auth-links">${S.authMode==='newpass'?'':S.authMode!=='login'?'<button class="btn btn-q" data-act="authmode" data-v="login">J’ai déjà un compte</button>':'<button class="btn btn-q" data-act="authmode" data-v="signup">Créer un compte</button><button class="btn btn-q" data-act="authmode" data-v="reset">Mot de passe oublié</button>'}</div></div>`;
+  $('#auth-form').addEventListener('submit',authSubmit);setTimeout(()=>(S.authMode==='newpass'||$('#au-mail')?.value?$('#au-pass'):$('#au-mail'))?.focus(),30)}
 function hideAuth(){const el=$('#auth');if(el){el.hidden=true;el.innerHTML=''}}
-async function authSubmit(e){e.preventDefault();const mail=$('#au-mail').value.trim(),pass=$('#au-pass')?.value||'';lsSet('radar-last-email',mail);
+async function authSubmit(e){e.preventDefault();const mail=($('#au-mail')?.value||'').trim(),pass=$('#au-pass')?.value||'';if(mail)lsSet('radar-last-email',mail);
   const msg=t=>{const m=$('#au-msg');m.hidden=false;m.textContent=t};const btn=e.target.querySelector('button');btn.disabled=true;msg('Un instant…');
   try{
+    if(S.authMode==='newpass'){if(pass.length<8){msg('8 caractères minimum.');btn.disabled=false;return}if(pass!==$('#au-pass2').value){msg('Les deux mots de passe ne sont pas identiques.');btn.disabled=false;return}const {error}=await SB.auth.updateUser({password:pass});if(error)throw error;S.authMode='login';try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}hideAuth();onUser();toast('Mot de passe enregistré');return}
     if(S.authMode==='signup'){const {data,error}=await SB.auth.signUp({email:mail,password:pass});if(error)throw error;
       if(!data.session){S.authMode='login';showAuth('Compte créé. Ouvre le mail de confirmation, puis connecte-toi ici.');return}}
     else if(S.authMode==='reset'){const {error}=await SB.auth.resetPasswordForEmail(mail,{redirectTo:location.href.split('#')[0]});if(error)throw error;msg('Lien envoyé. Regarde ta boîte mail (et les spams).');btn.disabled=false;return}
     else{const {error}=await SB.auth.signInWithPassword({email:mail,password:pass});if(error)throw error}
   }catch(err){btn.disabled=false;const t=String(err?.message||err);
-    msg(/invalid login/i.test(t)?'Email ou mot de passe incorrect.':/not confirmed/i.test(t)?'Confirme d’abord ton email (lien reçu par mail).':/already registered|already exists/i.test(t)?'Ce compte existe déjà : connecte-toi.':/password/i.test(t)?'Mot de passe trop court : 6 caractères minimum.':/fetch|network/i.test(t)?'Pas de connexion internet.':t)}}
+    msg(/invalid login/i.test(t)?'Email ou mot de passe incorrect.':/not confirmed/i.test(t)?'Confirme d’abord ton email (lien reçu par mail).':/already registered|already exists/i.test(t)?'Ce compte existe déjà : connecte-toi.':/different from the old/i.test(t)?'Choisis un mot de passe différent de l’ancien.':/password/i.test(t)?'Mot de passe trop court : 6 caractères minimum.':/fetch|network/i.test(t)?'Pas de connexion internet.':t)}}
 async function logout(){if(!SB)return;await pushQueue();if(RT){SB.removeChannel(RT);RT=null}await SB.auth.signOut();USER=null;S.P.clear();S.sel=null;S.menu=false;renderLayer();onUser()}
 
 /* ================= Calculs ================= */
