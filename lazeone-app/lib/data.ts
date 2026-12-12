@@ -6,10 +6,10 @@ export interface Api {
   demo: boolean;
   session(): Promise<{ userId: string; email: string } | null>;
   onAuth(cb: (event: string) => void): () => void;
-  signIn(email: string, password: string): Promise<void>;
-  signUp(email: string, password: string, fullName: string): Promise<{ needsConfirmation: boolean }>;
-  resetPassword(email: string): Promise<void>;
-  updatePassword(password: string): Promise<void>;
+  /** Demande un code à 6 chiffres (envoyé seulement si l'adresse est sur la liste blanche). */
+  requestCode(email: string): Promise<string>;
+  /** Vérifie le code et ouvre la session. */
+  verifyCode(email: string, code: string): Promise<void>;
   signOut(): Promise<void>;
   profile(): Promise<Profile | null>;
   updateProfile(fullName: string): Promise<void>;
@@ -41,11 +41,7 @@ export const hasBackend = Boolean(URL_ && KEY);
 
 const err = (e: { message?: string } | null) => { if (e) throw new Error(translate(e.message || 'Erreur')); };
 export function translate(m: string) {
-  if (/Invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
-  if (/Email not confirmed/i.test(m)) return 'Adresse e-mail pas encore confirmée : cliquez sur le lien reçu par e-mail.';
-  if (/already registered|already exists/i.test(m)) return 'Un compte existe déjà avec cet e-mail : connectez-vous.';
-  if (/at least 6|Password should/i.test(m)) return 'Mot de passe trop court.';
-  if (/different from the old/i.test(m)) return 'Choisissez un mot de passe différent de l’ancien.';
+  if (/expired|invalid|otp|token/i.test(m)) return 'Code incorrect ou expiré : demandez-en un nouveau.';
   if (/rate limit/i.test(m)) return 'Trop de tentatives : réessayez dans quelques minutes.';
   if (/duplicate key|unique/i.test(m)) return 'Cet élément existe déjà.';
   return m;
@@ -67,13 +63,13 @@ function supabaseApi(): Api {
     demo: false,
     async session() { const s = (await sb.auth.getSession()).data.session; return s ? { userId: s.user.id, email: s.user.email || '' } : null; },
     onAuth(cb) { const { data } = sb.auth.onAuthStateChange(ev => cb(ev)); return () => data.subscription.unsubscribe(); },
-    async signIn(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); err(error); },
-    async signUp(email, password, full_name) {
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name }, emailRedirectTo: location.origin + '/connexion' } }); err(error);
-      return { needsConfirmation: !data.session };
+    async requestCode(email) {
+      const r = await fetch('/api/code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+      const j = await r.json().catch(() => ({ ok: false, message: 'Service indisponible, réessayez.' }));
+      if (!j.ok) throw new Error(j.message || 'Service indisponible, réessayez.');
+      return j.message as string;
     },
-    async resetPassword(email) { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/connexion?mode=nouveau' }); err(error); },
-    async updatePassword(password) { const { error } = await sb.auth.updateUser({ password }); err(error); },
+    async verifyCode(email, code) { const { error } = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' }); err(error); },
     async signOut() { await sb.auth.signOut(); },
     async profile() { const id = await uid(); if (!id) return null; const { data, error } = await sb.from('profiles').select('*').eq('id', id).maybeSingle(); err(error); return data as Profile | null; },
     async updateProfile(full_name) { const { error } = await sb.from('profiles').update({ full_name }).eq('id', await uid()); err(error); },
@@ -125,10 +121,16 @@ function supabaseApi(): Api {
     async updateMember(cid, u, role, status) { const { error } = await sb.rpc('update_member', { cid, uid: u, p_role: role, p_status: status }); err(error); },
     async removeMember(cid, u) { const { error } = await sb.rpc('remove_member', { cid, uid: u }); err(error); },
     async cancelInvitation(id) { const { error } = await sb.rpc('cancel_invitation', { inv: id }); err(error); },
-    async superAdmins() { const { data, error } = await sb.from('profiles').select('*').eq('is_super_admin', true); err(error); return (data || []) as Profile[]; },
+    async superAdmins() {
+      const [{ data, error }, { data: w }] = await Promise.all([sb.from('profiles').select('*').eq('is_super_admin', true), sb.from('staff_whitelist').select('*')]); err(error);
+      return [...(data || []), ...(w || []).map(x => ({ id: 'pending:' + x.email, email: x.email, full_name: '', is_super_admin: true, created_at: x.created_at }))] as Profile[];
+    },
     async setSuperAdmin(email, flag) {
       const { data, error } = await sb.from('profiles').select('id').eq('email', email.toLowerCase().trim()).maybeSingle(); err(error);
-      if (!data) throw new Error('Aucun compte avec cet e-mail : la personne doit d’abord créer son compte.');
+      const e = email.toLowerCase().trim();
+      if (!data) { // pas encore de compte : on l'ajoute à la liste blanche du personnel (ou on l'en retire)
+        const r = flag ? await sb.from('staff_whitelist').upsert({ email: e }) : await sb.from('staff_whitelist').delete().eq('email', e); err(r.error); return;
+      }
       const { error: e2 } = await sb.from('profiles').update({ is_super_admin: flag }).eq('id', data.id); err(e2);
     },
   };
@@ -136,7 +138,7 @@ function supabaseApi(): Api {
 }
 
 /* ===================== Mode démo (navigateur uniquement) ===================== */
-interface DemoState { profiles: Profile[]; modules: Module[]; companies: Company[]; cmods: { company_id: string; module_key: string; enabled: boolean }[]; memberships: Membership2[]; invitations: Invitation[]; audit: AuditEntry[] }
+interface DemoState { profiles: Profile[]; modules: Module[]; companies: Company[]; cmods: { company_id: string; module_key: string; enabled: boolean }[]; memberships: Membership2[]; invitations: Invitation[]; audit: AuditEntry[]; staff?: { email: string; created_at: string }[] }
 type Membership2 = { company_id: string; user_id: string; role: Role; status: MemberStatus; created_at: string };
 const DKEY = 'lazeone-app-demo-v1';
 const days = (n: number) => new Date(Date.now() + n * 864e5).toISOString();
@@ -177,10 +179,16 @@ function demoApi(): Api {
     demo: true,
     async session() { const p = meP(); return p ? { userId: p.id, email: p.email } : null; },
     onAuth(cb) { listeners.add(cb); return () => listeners.delete(cb); },
-    async signIn(email) { await wait(); const p = S.profiles.find(x => x.email === email.toLowerCase().trim()); if (!p) throw new Error('En démo, utilisez un des comptes proposés.'); sessionStorage.setItem('lazeone-demo-user', p.id); listeners.forEach(l => l('SIGNED_IN')); },
-    async signUp(email, _pw, full_name) { await wait(); const e = email.toLowerCase().trim(); if (S.profiles.some(p => p.email === e)) throw new Error('Un compte existe déjà avec cet e-mail : connectez-vous.'); const p: Profile = { id: 'u-' + Math.random().toString(36).slice(2, 8), email: e, full_name, is_super_admin: false, created_at: new Date().toISOString() }; S.profiles.push(p); save(); sessionStorage.setItem('lazeone-demo-user', p.id); listeners.forEach(l => l('SIGNED_IN')); return { needsConfirmation: false }; },
-    async resetPassword() { await wait(); },
-    async updatePassword() { await wait(); },
+    async requestCode(email) { await wait(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) throw new Error('Adresse e-mail invalide.'); return 'Démonstration : aucun e-mail n’est envoyé, le code est 123456.'; },
+    async verifyCode(email, code) {
+      await wait(); const e = email.toLowerCase().trim();
+      const staff = (S.staff || []).some(x => x.email === e);
+      const allowed = staff || S.profiles.some(p => p.email === e) || S.invitations.some(i => i.email === e && !i.accepted_at);
+      if (code.trim() !== '123456' || !allowed) throw new Error('Code incorrect ou expiré : demandez-en un nouveau.');
+      let p = S.profiles.find(x => x.email === e);
+      if (!p) { p = { id: 'u-' + Math.random().toString(36).slice(2, 8), email: e, full_name: '', is_super_admin: staff, created_at: new Date().toISOString() }; S.profiles.push(p); S.staff = (S.staff || []).filter(x => x.email !== e); save(); }
+      sessionStorage.setItem('lazeone-demo-user', p.id); listeners.forEach(l => l('SIGNED_IN'));
+    },
     async signOut() { sessionStorage.removeItem('lazeone-demo-user'); listeners.forEach(l => l('SIGNED_OUT')); },
     async profile() { return meP(); },
     async updateProfile(n) { const p = meP(); if (p) { p.full_name = n; save(); } },
@@ -212,8 +220,8 @@ function demoApi(): Api {
     async updateMember(cid, u, role, status) { if (!isAdmin(cid)) deny(); const others = S.memberships.filter(m => m.company_id === cid && m.role === 'admin' && m.status === 'active' && m.user_id !== u).length; if (!others && (role !== 'admin' || status !== 'active')) throw new Error('L’entreprise doit garder au moins un administrateur actif'); const m = S.memberships.find(x => x.company_id === cid && x.user_id === u)!; m.role = role; m.status = status; log(cid, 'membre modifié', `${S.profiles.find(p => p.id === u)?.email} → ${role}, ${status}`); save(); },
     async removeMember(cid, u) { if (!isAdmin(cid)) deny(); const others = S.memberships.filter(m => m.company_id === cid && m.role === 'admin' && m.status === 'active' && m.user_id !== u).length; if (!others) throw new Error('L’entreprise doit garder au moins un administrateur actif'); log(cid, 'membre retiré', S.profiles.find(p => p.id === u)?.email || ''); S.memberships = S.memberships.filter(m => !(m.company_id === cid && m.user_id === u)); save(); },
     async cancelInvitation(id) { const i = S.invitations.find(x => x.id === id); if (!i) return; if (!isAdmin(i.company_id)) deny(); S.invitations = S.invitations.filter(x => x.id !== id); log(i.company_id, 'invitation annulée', i.email); save(); },
-    async superAdmins() { return S.profiles.filter(p => p.is_super_admin); },
-    async setSuperAdmin(email, flag) { if (!isSA()) deny(); const p = S.profiles.find(x => x.email === email.toLowerCase().trim()); if (!p) throw new Error('Aucun compte avec cet e-mail : la personne doit d’abord créer son compte.'); if (p.id === me() && !flag) throw new Error('Vous ne pouvez pas retirer votre propre accès super-admin'); p.is_super_admin = flag; save(); },
+    async superAdmins() { return [...S.profiles.filter(p => p.is_super_admin), ...(S.staff || []).map(x => ({ id: 'pending:' + x.email, email: x.email, full_name: '', is_super_admin: true, created_at: x.created_at }))]; },
+    async setSuperAdmin(email, flag) { if (!isSA()) deny(); const e = email.toLowerCase().trim(); const p = S.profiles.find(x => x.email === e); if (!p) { S.staff = (S.staff || []).filter(x => x.email !== e); if (flag) S.staff.push({ email: e, created_at: new Date().toISOString() }); save(); return; } if (p.id === me() && !flag) throw new Error('Vous ne pouvez pas retirer votre propre accès super-admin'); p.is_super_admin = flag; save(); },
   };
   return api;
 }

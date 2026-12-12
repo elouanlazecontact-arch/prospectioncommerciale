@@ -142,3 +142,10 @@ a.ui-mod:hover{border-color:var(--line2);box-shadow:0 12px 30px -18px rgba(15,23
 
 @media (max-width:900px){.ui-wrap{align-items:stretch;padding-top:14px}.ui-side{max-width:100%;box-sizing:border-box}.ui-main{width:100%}.ui-auth .pane{padding:24px 16px;min-width:0}.ui-auth .pane>*{max-width:100%}}
 @media (max-width:560px){.hide-s{display:none}.ui-top{gap:8px}.ui-top .ui-brand{margin-right:auto}.ui-head .ui-btn{width:100%;justify-content:center}}
+.ui-authbox{width:min(400px,100%);display:flex;flex-direction:column;gap:16px}
+.ui-authbox form{display:flex;flex-direction:column;gap:16px;width:100%}
+.ui-authbox h1{font:700 30px 'Space Grotesk',Inter,sans-serif;letter-spacing:-.02em;margin:0}
+.ui-authbox .links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ui-btn.big{justify-content:center;padding:12px;font-size:15px}
+.ui-otp{font:600 26px/1 'Space Grotesk',Inter,monospace!important;letter-spacing:.5em;text-align:center;padding:14px 10px!important}
+.ui-link:disabled{opacity:.5;cursor:default}

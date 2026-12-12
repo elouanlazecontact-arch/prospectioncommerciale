@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from './Auth';
-import { Badge, Icon, Kpi, Modal, Search, Seg, Who, fd, fdt, norm, useSort, useUI } from './ui';
+import { Badge, Icon, Kpi, Modal, Search, Seg, Who, downloadCsv, fd, fdt, norm, useSort, useUI } from './ui';
 import type { AuditEntry, Invitation, Member, Role } from '@/lib/types';
 
 const ROLE: Record<Role, string> = { admin: 'Administrateur', member: 'Membre' };
@@ -34,13 +34,22 @@ export function TeamManager({ cid, seats, companyName }: { cid: string; seats: n
     try {
       const r = await api.invite(cid, v.email, v.role);
       setInviting(false); await load();
-      const url = `${location.origin}/connexion?mode=inscription&email=${encodeURIComponent(v.email.trim().toLowerCase())}`;
+      const url = `${location.origin}/connexion?email=${encodeURIComponent(v.email.trim().toLowerCase())}`;
       if (r.emailSent) toast(`Invitation envoyée par e-mail à ${v.email}`);
       else setLink({ email: v.email.trim().toLowerCase(), url });
     } catch (err) { toast((err as Error).message, true); }
   }
   const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); toast('Lien copié'); } catch { toast('Copie impossible : sélectionnez le lien', true); } };
 
+  function exportCsv() {
+    const R = (r: Role) => r === 'admin' ? 'Administrateur' : 'Membre';
+    const rows: (string | number)[][] = [['Type', 'Personne / e-mail', 'Rôle ou action', 'Statut ou détail', 'Date']];
+    (members || []).forEach(m => rows.push(['Membre', `${m.full_name ? m.full_name + ' · ' : ''}${m.email}`, R(m.role), m.status === 'active' ? 'Actif' : 'Désactivé', fd(m.created_at)]));
+    invites.forEach(i => rows.push(['Invitation en attente', i.email, R(i.role), `expire le ${fd(i.expires_at)}`, fd(i.created_at)]));
+    audit.forEach(a => rows.push(['Journal', a.actor_email || 'Système', a.action, a.detail, fdt(a.created_at)]));
+    downloadCsv(`acces-${norm(companyName).replace(/[^a-z0-9]+/g, '-')}-${new Date().toISOString().slice(0, 10)}.csv`, rows);
+    toast('Export téléchargé');
+  }
   return <>
     <div className="ui-kpis">
       <Kpi icon="team" label="Utilisateurs actifs" value={active.length} sub={<>{used} / {seats} places utilisées<div className="ui-gauge" style={{ marginTop: 8 }}><i style={{ width: `${Math.min(100, used / seats * 100)}%` }} /></div></>} />
@@ -77,10 +86,10 @@ export function TeamManager({ cid, seats, companyName }: { cid: string; seats: n
     </section>
 
     <section className="ui-card">
-      <h2>Invitations en attente <small>la personne rejoint l’équipe en créant son compte avec cette adresse</small></h2>
+      <h2>Invitations en attente <small>seules ces adresses peuvent se connecter ; valables 14 jours</small></h2>
       {invites.length ? <div className="ui-tw"><table className="ui-table"><thead><tr><th>E-mail</th><th>Rôle</th><th>Envoyée le</th><th>Expire le</th><th className="r">Actions</th></tr></thead><tbody>
         {invites.map(i => <tr key={i.id}><td><Who name={i.email} size={30} /></td><td>{ROLE[i.role]}</td><td>{fd(i.created_at)}</td><td>{fd(i.expires_at)}</td><td className="r"><span className="ui-row" style={{ justifyContent: 'flex-end' }}>
-          <button className="ui-btn sm" type="button" onClick={() => copy(`${location.origin}/connexion?mode=inscription&email=${encodeURIComponent(i.email)}`)}>Copier le lien</button>
+          <button className="ui-btn sm" type="button" onClick={() => copy(`${location.origin}/connexion?email=${encodeURIComponent(i.email)}`)}>Copier le lien</button>
           <button className="ui-btn sm" type="button" onClick={() => act(async () => { await api.invite(cid, i.email, i.role); }, 'Invitation renvoyée')}>Renvoyer</button>
           <button className="ui-btn sm danger" type="button" onClick={() => act(() => api.cancelInvitation(i.id), 'Invitation annulée')}>Annuler</button>
         </span></td></tr>)}
@@ -88,20 +97,20 @@ export function TeamManager({ cid, seats, companyName }: { cid: string; seats: n
     </section>
 
     <section className="ui-card">
-      <h2>Historique des accès <small>{audit.length} action{audit.length > 1 ? 's' : ''}</small></h2>
+      <h2>Historique des accès <span className="ui-row"><small>{audit.length} action{audit.length > 1 ? 's' : ''}</small><button className="ui-btn sm" type="button" onClick={exportCsv}><Icon name="download" size={16} />Exporter (CSV)</button></span></h2>
       {audit.length ? <ul className="ui-feed">{audit.slice(0, 15).map(a => <li key={a.id}><Who name={a.actor_email || 'Système'} size={28} /><div><b style={{ textTransform: 'capitalize' }}>{a.action}</b><p>{a.detail}</p></div><time>{fdt(a.created_at)}</time></li>)}</ul> : <div className="ui-empty">Les invitations, changements de rôle et retraits apparaîtront ici.</div>}
     </section>
 
     {inviting ? <Modal title="Inviter une personne" onClose={() => setInviting(false)}><form className="ui-stack" onSubmit={submitInvite}>
       <label className="ui-field">Adresse e-mail<input name="email" type="email" required placeholder="prenom@entreprise.fr" /></label>
       <label className="ui-field">Rôle<select name="role" defaultValue="member"><option value="member">Membre : utilise les modules</option><option value="admin">Administrateur : gère aussi l’équipe</option></select></label>
-      <p className="ui-note">La personne reçoit un e-mail pour créer son mot de passe. Si elle a déjà un compte LazeOne, elle rejoint l’équipe immédiatement.</p>
+      <p className="ui-note">Seule cette adresse pourra se connecter, avec un code reçu par e-mail (pas de mot de passe). Si la personne a déjà un compte LazeOne, elle rejoint l’équipe immédiatement.</p>
       <div className="ui-row end"><button className="ui-btn" type="button" onClick={() => setInviting(false)}>Annuler</button><button className="ui-btn pri" type="submit">Envoyer l’invitation</button></div>
     </form></Modal> : null}
     {link ? <Modal title="Invitation créée" onClose={() => setLink(null)}><div className="ui-stack">
       <p style={{ margin: 0 }}>L’invitation pour <b>{link.email}</b> est enregistrée{api.demo ? ' (démonstration : aucun e-mail envoyé)' : ', mais l’e-mail automatique n’est pas encore configuré'}. Envoyez-lui ce lien :</p>
-      <input className="ui-input" readOnly value={link.url} onFocus={e => e.currentTarget.select()} aria-label="Lien d’inscription" />
-      <div className="ui-row end"><button className="ui-btn" type="button" onClick={() => copy(link.url)}>Copier le lien</button><a className="ui-btn pri" href={`mailto:${link.email}?subject=${encodeURIComponent('Invitation à rejoindre ' + companyName + ' sur LazeOne')}&body=${encodeURIComponent('Bonjour,\n\nVous êtes invité(e) à rejoindre l’espace ' + companyName + ' sur LazeOne. Créez votre compte avec cette adresse e-mail :\n' + link.url + '\n\nÀ bientôt !')}`}>Ouvrir ma messagerie</a></div>
+      <input className="ui-input" readOnly value={link.url} onFocus={e => e.currentTarget.select()} aria-label="Lien de connexion" />
+      <div className="ui-row end"><button className="ui-btn" type="button" onClick={() => copy(link.url)}>Copier le lien</button><a className="ui-btn pri" href={`mailto:${link.email}?subject=${encodeURIComponent('Invitation à rejoindre ' + companyName + ' sur LazeOne')}&body=${encodeURIComponent('Bonjour,\n\nVous êtes invité(e) à rejoindre l’espace ' + companyName + ' sur LazeOne. Connectez-vous avec cette adresse e-mail : vous recevrez un code à 6 chiffres (pas de mot de passe).\n' + link.url + '\n\nÀ bientôt !')}`}>Ouvrir ma messagerie</a></div>
     </div></Modal> : null}
   </>;
 }

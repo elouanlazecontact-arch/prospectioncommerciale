@@ -171,13 +171,39 @@ drop policy if exists "journal lecture" on public.audit_log;
 create policy "journal lecture" on public.audit_log for select using (public.is_super_admin() or public.is_company_admin(company_id));
 
 -- ---------- création automatique du profil ----------
+-- Liste blanche du personnel LazeOne (super-admins pas encore inscrits)
+create table if not exists public.staff_whitelist (
+  email text primary key check (email = lower(email)),
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table public.staff_whitelist enable row level security;
+drop policy if exists "personnel super" on public.staff_whitelist;
+create policy "personnel super" on public.staff_whitelist for all using (public.is_super_admin()) with check (public.is_super_admin());
+
+-- Une adresse est autorisée si : c'est le fondateur, un membre du personnel LazeOne,
+-- ou une personne invitée (invitation en cours) par une entreprise.
+create or replace function public.email_allowed(p_email text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select lower(p_email) = 'elouanlaze.contact@gmail.com'
+      or exists (select 1 from public.staff_whitelist w where w.email = lower(p_email))
+      or exists (select 1 from public.invitations i where lower(i.email) = lower(p_email) and i.accepted_at is null and i.expires_at > now())
+$$;
+revoke all on function public.email_allowed(text) from public, anon, authenticated;
+
+-- Création d'un compte : refusée si l'adresse n'est pas sur la liste blanche (inscriptions fermées)
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
+  if not public.email_allowed(new.email) then
+    raise exception 'Adresse non autorisée : accès sur invitation uniquement';
+  end if;
   insert into public.profiles(id, email, full_name, is_super_admin)
   values (new.id, lower(new.email), coalesce(new.raw_user_meta_data->>'full_name',''),
-          lower(new.email) = 'elouanlaze.contact@gmail.com')
+          lower(new.email) = 'elouanlaze.contact@gmail.com'
+          or exists (select 1 from public.staff_whitelist w where w.email = lower(new.email)))
   on conflict (id) do nothing;
+  delete from public.staff_whitelist where email = lower(new.email);
   return new;
 end $$;
 drop trigger if exists on_auth_user_created on auth.users;
