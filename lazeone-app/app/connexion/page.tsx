@@ -49,13 +49,13 @@ export default function Connexion() {
           <Link href="/" className="ui-brand" style={{ marginBottom: 8 }}><span className="ui-logo">L</span>LazeOne</Link>
           <h1>{step === 'email' ? 'Connexion à votre espace' : 'Saisissez votre code'}</h1>
           {step === 'email' ? <form onSubmit={ask}>
-            <p className="ui-note" style={{ fontSize: 14.5 }}>Pas de mot de passe : nous vous envoyons un code à 6 chiffres par e-mail.</p>
+            <p className="ui-note" style={{ fontSize: 14.5 }}>Pas de mot de passe : nous vous envoyons un e-mail de connexion (un lien et/ou un code à 6 chiffres).</p>
             <label className="ui-field">Adresse e-mail professionnelle<input name="email" type="email" required autoComplete="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
             {msg ? <p role="status" className={`ui-alert ${msg.bad ? 'bad' : 'info'}`} style={{ margin: 0 }}>{msg.t}</p> : null}
             <button className="ui-btn pri big" type="submit" disabled={busy || !api}>{busy ? 'Envoi…' : 'Recevoir mon code'}</button>
             <p className="ui-note">Accès sur invitation uniquement. Pas encore d’accès ? Demandez-le à l’administrateur de votre entreprise.</p>
           </form> : <form onSubmit={verify}>
-            <p className="ui-note" style={{ fontSize: 14.5 }}>Envoyé à <b style={{ color: '#0F172A' }}>{email}</b>. Pensez à regarder dans les indésirables.</p>
+            <p className="ui-note" style={{ fontSize: 14.5 }}>Envoyé à <b style={{ color: '#0F172A' }}>{email}</b> : cliquez sur le lien de l’e-mail, ou saisissez le code s’il en contient un. Pensez aux indésirables.</p>
             <label className="ui-field">Code à 6 chiffres<input ref={codeRef} name="code" className="ui-otp" required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} /></label>
             {msg ? <p role="status" className={`ui-alert ${msg.bad ? 'bad' : 'info'}`} style={{ margin: 0 }}>{msg.t}</p> : null}
             <button className="ui-btn pri big" type="submit" disabled={busy || code.length !== 6}>{busy ? 'Vérification…' : 'Me connecter'}</button>
