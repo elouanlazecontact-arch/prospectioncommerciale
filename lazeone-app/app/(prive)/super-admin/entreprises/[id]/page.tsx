@@ -29,7 +29,7 @@ export default function Entreprise() {
   }
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const v = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-    try { await api.updateCompany(id, { name: v.name.trim(), siret: v.siret.trim(), contact_email: v.contact_email.trim(), city: v.city.trim(), sector: v.sector.trim(), seats: Math.max(1, Number(v.seats) || 1), notes: v.notes }); toast('Informations enregistrées'); load(); } catch (er) { toast((er as Error).message, true); }
+    try { await api.updateCompany(id, { name: v.name.trim(), siret: v.siret.trim(), contact_email: v.contact_email.trim(), address: v.address.trim(), postal_code: v.postal_code.trim(), city: v.city.trim(), phone: v.phone.trim(), sector: v.sector.trim(), seats: Math.max(1, Number(v.seats) || 1), notes: v.notes }); toast('Informations enregistrées'); load(); } catch (er) { toast((er as Error).message, true); }
   }
   async function del() {
     if (!(await confirm({ title: 'Supprimer définitivement ?', text: <>L’entreprise <b>{c!.name}</b>, ses modules, ses accès et ses invitations seront supprimés. Cette action est irréversible.</>, ok: 'Supprimer', danger: true, typeToConfirm: c!.name }))) return;
@@ -58,11 +58,14 @@ export default function Entreprise() {
     </section> : null}
     {tab === 'equipe' ? <TeamManager cid={c.id} seats={c.seats} companyName={c.name} /> : null}
     {tab === 'infos' ? <>
-      <form className="ui-card ui-stack" onSubmit={save}><h2>Informations</h2><div className="ui-fgrid">
+      <form className="ui-card ui-stack" onSubmit={save}><h2>Informations <small>reprises sur les factures, devis et documents de l’entreprise</small></h2><div className="ui-fgrid">
         <label className="ui-field">Nom<input name="name" defaultValue={c.name} required /></label>
         <label className="ui-field">SIRET<input name="siret" defaultValue={c.siret} /></label>
         <label className="ui-field">E-mail de contact<input name="contact_email" type="email" defaultValue={c.contact_email} /></label>
+        <label className="ui-field">Adresse<input name="address" defaultValue={c.address} maxLength={200} /></label>
+        <label className="ui-field">Code postal<input name="postal_code" defaultValue={c.postal_code} maxLength={10} /></label>
         <label className="ui-field">Ville<input name="city" defaultValue={c.city} /></label>
+        <label className="ui-field">Téléphone<input name="phone" type="tel" defaultValue={c.phone} maxLength={30} /></label>
         <label className="ui-field">Secteur<input name="sector" defaultValue={c.sector} /></label>
         <label className="ui-field">Places (utilisateurs)<input name="seats" type="number" min={1} max={500} defaultValue={c.seats} /></label>
       </div><label className="ui-field">Notes internes <small>visibles seulement par LazeOne</small><textarea name="notes" rows={3} defaultValue={c.notes} /></label><div className="ui-row"><button className="ui-btn pri" type="submit">Enregistrer</button></div></form>

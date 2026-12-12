@@ -26,7 +26,7 @@ export default function SuperAdmin() {
     e.preventDefault();
     const fd_ = new FormData(e.currentTarget); const v = Object.fromEntries(fd_) as Record<string, string>;
     try {
-      const r = await api.createCompany({ name: v.name.trim(), siret: v.siret.trim(), contact_email: v.contact_email.trim(), city: v.city.trim(), sector: v.sector.trim(), status: v.status as CompanyStatus, seats: Math.max(1, Number(v.seats) || 5), notes: v.notes || '', modules: fd_.getAll('modules') as string[], admin_email: v.admin_email.trim().toLowerCase() });
+      const r = await api.createCompany({ name: v.name.trim(), siret: v.siret.trim(), contact_email: v.contact_email.trim(), address: v.address.trim(), postal_code: v.postal_code.trim(), city: v.city.trim(), phone: v.phone.trim(), sector: v.sector.trim(), status: v.status as CompanyStatus, seats: Math.max(1, Number(v.seats) || 5), notes: v.notes || '', modules: fd_.getAll('modules') as string[], admin_email: v.admin_email.trim().toLowerCase() });
       setCreating(false); toast(v.admin_email ? (r.emailSent ? `Entreprise créée · invitation envoyée à ${v.admin_email}` : 'Entreprise créée · invitation enregistrée (lien à envoyer depuis la fiche)') : 'Entreprise créée');
       router.push(`/super-admin/entreprises/${r.id}`);
     } catch (er) { toast((er as Error).message, true); }
@@ -61,7 +61,10 @@ export default function SuperAdmin() {
         <label className="ui-field">Nom de l’entreprise<input name="name" required maxLength={160} /></label>
         <label className="ui-field">SIRET <small>facultatif</small><input name="siret" maxLength={20} inputMode="numeric" /></label>
         <label className="ui-field">E-mail de contact<input name="contact_email" type="email" /></label>
+        <label className="ui-field">Adresse<input name="address" maxLength={200} /></label>
+        <label className="ui-field">Code postal<input name="postal_code" maxLength={10} inputMode="numeric" /></label>
         <label className="ui-field">Ville<input name="city" /></label>
+        <label className="ui-field">Téléphone<input name="phone" type="tel" maxLength={30} /></label>
         <label className="ui-field">Secteur<input name="sector" placeholder="BTP, commerce, santé…" /></label>
         <label className="ui-field">Statut<select name="status" defaultValue="trial"><option value="trial">Essai</option><option value="active">Actif</option></select></label>
         <label className="ui-field">Nombre de places (utilisateurs)<input name="seats" type="number" min={1} max={500} defaultValue={5} /></label>

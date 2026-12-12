@@ -4,6 +4,9 @@ Site vitrine + espace client multi-entreprises : connexion par code à 6 chiffre
 
 Sans variables Supabase, l'application tourne en **mode démonstration** (données fictives, code 123456).
 
+## Outils métiers (étape 4)
+Les 4 outils (`public/modules/*.html`) tournent dans un cadre de la page `/espace/modules/[clé]`. Ils envoient leurs données à la page, qui les enregistre dans la table `module_data` (une ligne par entreprise et par outil) via la fonction `save_module_data` : contrôle d'accès, numéro de version (pas d'écrasement entre collègues), sauvegarde automatique au plus une fois par heure (72 conservées, restaurables par l'administrateur). Les fichiers sont générés par `scripts/build_modules.py` à partir des démos.
+
 ## Sécurité (résumé)
 - RLS activé sur toutes les tables ; chaque donnée est rattachée à une entreprise.
 - Inscriptions fermées : la base refuse la création d'un compte dont l'adresse n'est pas invitée (déclencheur `handle_new_user`).

@@ -47,11 +47,21 @@ create table if not exists public.companies (
   sector        text not null default '' check (char_length(sector) <= 120),
   status        text not null default 'trial' check (status in ('trial','active','suspended')),
   seats         int  not null default 5 check (seats between 1 and 500),
-  notes         text not null default '',
   created_at    timestamptz not null default now(),
   created_by    uuid default auth.uid()
 );
 alter table public.companies enable row level security;
+-- coordonnées affichées sur les documents (factures, devis…)
+alter table public.companies add column if not exists address     text not null default '' check (char_length(address) <= 200);
+alter table public.companies add column if not exists postal_code text not null default '' check (char_length(postal_code) <= 10);
+alter table public.companies add column if not exists phone       text not null default '' check (char_length(phone) <= 30);
+-- notes internes LazeOne : table à part, invisible pour les clients
+create table if not exists public.company_notes (
+  company_id uuid primary key references public.companies(id) on delete cascade,
+  notes      text not null default '' check (char_length(notes) <= 5000),
+  updated_at timestamptz not null default now()
+);
+alter table public.company_notes enable row level security;
 
 -- 4. Modules activés par entreprise
 create table if not exists public.company_modules (
@@ -309,3 +319,94 @@ grant execute on function public.accept_invitations() to authenticated;
 grant execute on function public.update_member(uuid,uuid,text,text) to authenticated;
 grant execute on function public.remove_member(uuid,uuid) to authenticated;
 grant execute on function public.cancel_invitation(uuid) to authenticated;
+
+
+-- =====================================================================
+--  Données des outils (étape 4) : un dossier par entreprise et par module
+-- =====================================================================
+drop policy if exists "notes super" on public.company_notes;
+create policy "notes super" on public.company_notes for all using (public.is_super_admin()) with check (public.is_super_admin());
+
+create table if not exists public.module_data (
+  company_id uuid not null references public.companies(id) on delete cascade,
+  module_key text not null references public.modules(key) on update cascade,
+  data       jsonb not null default '{}'::jsonb,
+  version    int  not null default 1,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null,
+  primary key (company_id, module_key)
+);
+alter table public.module_data enable row level security;
+
+-- Sauvegardes automatiques (au plus une par heure, 72 conservées par outil)
+create table if not exists public.module_backups (
+  id         bigint generated always as identity primary key,
+  company_id uuid not null references public.companies(id) on delete cascade,
+  module_key text not null,
+  data       jsonb not null,
+  version    int  not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists module_backups_idx on public.module_backups(company_id, module_key, created_at desc);
+alter table public.module_backups enable row level security;
+
+-- Peut utiliser l'outil : membre actif, entreprise non suspendue, module activé
+create or replace function public.can_use_module(cid uuid, k text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_member(cid)
+     and exists (select 1 from public.company_modules cm where cm.company_id = cid and cm.module_key = k and cm.enabled)
+$$;
+
+drop policy if exists "donnees outil lecture" on public.module_data;
+create policy "donnees outil lecture" on public.module_data for select using (public.can_use_module(company_id, module_key));
+-- aucune écriture directe : uniquement via save_module_data (contrôle de version + sauvegardes)
+drop policy if exists "sauvegardes admin" on public.module_backups;
+create policy "sauvegardes admin" on public.module_backups for select
+  using (public.is_company_admin(company_id) and public.can_use_module(company_id, module_key));
+
+create or replace function public.save_module_data(cid uuid, k text, payload jsonb, expected int) returns int
+language plpgsql security definer set search_path = public as $$
+declare cur public.module_data; last_backup timestamptz;
+begin
+  if not public.can_use_module(cid, k) then raise exception 'Accès refusé'; end if;
+  if jsonb_typeof(payload) <> 'object' then raise exception 'Données invalides'; end if;
+  if pg_column_size(payload) > 8 * 1024 * 1024 then raise exception 'Données trop volumineuses (8 Mo maximum)'; end if;
+  select * into cur from public.module_data where company_id = cid and module_key = k for update;
+  if not found then
+    if coalesce(expected, 0) <> 0 then raise exception 'conflit'; end if;
+    insert into public.module_data(company_id, module_key, data, version, updated_by) values (cid, k, payload, 1, auth.uid());
+    perform public.log_action(cid, 'outil initialisé', k);
+    return 1;
+  end if;
+  if cur.version <> expected then raise exception 'conflit'; end if;
+  select max(created_at) into last_backup from public.module_backups where company_id = cid and module_key = k;
+  if last_backup is null or last_backup < now() - interval '1 hour' then
+    insert into public.module_backups(company_id, module_key, data, version) values (cid, k, cur.data, cur.version);
+    delete from public.module_backups where id in (
+      select id from public.module_backups where company_id = cid and module_key = k order by created_at desc offset 72);
+  end if;
+  update public.module_data set data = payload, version = cur.version + 1, updated_at = now(), updated_by = auth.uid()
+   where company_id = cid and module_key = k;
+  return cur.version + 1;
+end $$;
+
+-- Restaurer une sauvegarde (administrateur de l'entreprise)
+create or replace function public.restore_module_backup(backup_id bigint) returns int
+language plpgsql security definer set search_path = public as $$
+declare b public.module_backups; v int;
+begin
+  select * into b from public.module_backups where id = backup_id;
+  if b.id is null or not (public.is_company_admin(b.company_id) and public.can_use_module(b.company_id, b.module_key)) then raise exception 'Accès refusé'; end if;
+  select version into v from public.module_data where company_id = b.company_id and module_key = b.module_key;
+  -- l'état actuel est toujours sauvegardé avant de restaurer
+  insert into public.module_backups(company_id, module_key, data, version)
+    select company_id, module_key, data, version from public.module_data where company_id = b.company_id and module_key = b.module_key;
+  v := public.save_module_data(b.company_id, b.module_key, b.data, coalesce(v, 0));
+  perform public.log_action(b.company_id, 'sauvegarde restaurée', b.module_key || ' · ' || to_char(b.created_at at time zone 'Europe/Paris', 'DD/MM/YYYY HH24:MI'));
+  return v;
+end $$;
+
+revoke all on function public.save_module_data(uuid,text,jsonb,int) from public, anon;
+revoke all on function public.restore_module_backup(bigint) from public, anon;
+grant execute on function public.save_module_data(uuid,text,jsonb,int) to authenticated;
+grant execute on function public.restore_module_backup(bigint) to authenticated;

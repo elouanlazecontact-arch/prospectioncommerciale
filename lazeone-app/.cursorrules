@@ -12,6 +12,7 @@ Sécurité — jamais négociable :
 7. Les actions sensibles (invitation, rôle, retrait) passent par des fonctions SQL SECURITY DEFINER qui contrôlent les droits et écrivent dans audit_log.
 8. Un administrateur ne peut ni se donner le rôle super-admin, ni ajouter des places, ni activer des modules, ni agir sur une autre entreprise.
 9. Deux projets Supabase : développement (tests) et production (vrais clients). Ne jamais tester sur la production.
-10. Après toute modification du schéma : relancer les tests de sécurité (supabase/tests.sql) et vérifier qu'ils passent tous.
+10. Données des outils : écriture uniquement via save_module_data (version + sauvegardes). Les messages entre l'outil (cadre) et la page sont vérifiés (même origine, même fenêtre, même outil).
+11. Après toute modification du schéma : relancer les tests de sécurité (supabase/tests.sql) et vérifier qu'ils passent tous.
 
 Style : interface en français, fond blanc, sobre (bleu nuit #0F172A, corail #F04E37), lisible sur mobile.

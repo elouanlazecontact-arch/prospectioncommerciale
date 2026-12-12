@@ -1,6 +1,6 @@
 'use client';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { AuditEntry, Company, CompanyRow, Invitation, Member, Module, MyCompany, NewCompany, Profile, Role, MemberStatus } from './types';
+import type { AuditEntry, Company, CompanyRow, Invitation, Member, Module, ModuleBackup, ModuleDoc, MyCompany, NewCompany, Profile, Role, MemberStatus } from './types';
 
 export interface Api {
   demo: boolean;
@@ -31,6 +31,12 @@ export interface Api {
   updateMember(cid: string, uid: string, role: Role, status: MemberStatus): Promise<void>;
   removeMember(cid: string, uid: string): Promise<void>;
   cancelInvitation(id: string): Promise<void>;
+  /** Données d'un outil (une entreprise, un module). */
+  moduleLoad(cid: string, key: string): Promise<ModuleDoc>;
+  /** Enregistre ; lève « conflit » si quelqu'un a modifié entre-temps. Renvoie la nouvelle version. */
+  moduleSave(cid: string, key: string, data: unknown, version: number): Promise<number>;
+  moduleBackups(cid: string, key: string): Promise<ModuleBackup[]>;
+  restoreBackup(cid: string, key: string, id: number): Promise<void>;
   superAdmins(): Promise<Profile[]>;
   setSuperAdmin(email: string, flag: boolean): Promise<void>;
 }
@@ -90,18 +96,36 @@ function supabaseApi(): Api {
       err(c.error); err(cm.error); err(ms.error); err(inv.error);
       return (c.data || []).map(x => ({ ...x, modules: (cm.data || []).filter(m => m.company_id === x.id).map(m => m.module_key), members: (ms.data || []).filter(m => m.company_id === x.id && m.status === 'active').length, admins: (ms.data || []).filter(m => m.company_id === x.id && m.status === 'active' && m.role === 'admin').length, pending: (inv.data || []).filter(i => i.company_id === x.id).length })) as CompanyRow[];
     },
-    async company(id) { const { data, error } = await sb.from('companies').select('*').eq('id', id).maybeSingle(); err(error); return data as Company | null; },
+    async company(id) {
+      const [{ data, error }, { data: n }] = await Promise.all([sb.from('companies').select('*').eq('id', id).maybeSingle(), sb.from('company_notes').select('notes').eq('company_id', id).maybeSingle()]); err(error);
+      return data ? { ...data, notes: n?.notes || '' } as Company : null;
+    },
     async companyModules(id) { const { data, error } = await sb.from('company_modules').select('*').eq('company_id', id).eq('enabled', true); err(error); return (data || []).map(x => x.module_key); },
     async createCompany(n) {
-      const { modules, admin_email, ...c } = n;
+      const { modules, admin_email, notes, ...c } = n;
       const { data, error } = await sb.from('companies').insert(c).select('id').single(); err(error);
       const id = (data as { id: string }).id;
+      if (notes) { const { error: en } = await sb.from('company_notes').insert({ company_id: id, notes }); err(en); }
       if (modules.length) { const { error: e2 } = await sb.from('company_modules').insert(modules.map(k => ({ company_id: id, module_key: k, enabled: true }))); err(e2); }
       let emailSent = false;
       if (admin_email) { const { error: e3 } = await sb.rpc('invite_member', { cid: id, p_email: admin_email, p_role: 'admin' }); err(e3); emailSent = await sendInviteMail(id, admin_email); }
       return { id, emailSent };
     },
-    async updateCompany(id, patch) { const { error } = await sb.from('companies').update(patch).eq('id', id); err(error); },
+    async updateCompany(id, patch) {
+      const { notes, ...rest } = patch;
+      if (Object.keys(rest).length) { const { error } = await sb.from('companies').update(rest).eq('id', id); err(error); }
+      if (notes !== undefined) { const { error } = await sb.from('company_notes').upsert({ company_id: id, notes, updated_at: new Date().toISOString() }); err(error); }
+    },
+    async moduleLoad(cid, key) {
+      const { data, error } = await sb.from('module_data').select('data,version,updated_at,updated_by').eq('company_id', cid).eq('module_key', key).maybeSingle(); err(error);
+      if (!data) return { data: null, version: 0, updated_at: null, updated_by: null };
+      let who: string | null = null;
+      if (data.updated_by) { const { data: p } = await sb.from('profiles').select('full_name,email').eq('id', data.updated_by).maybeSingle(); who = p ? (p.full_name || p.email) : null; }
+      return { data: data.data, version: data.version, updated_at: data.updated_at, updated_by: who };
+    },
+    async moduleSave(cid, key, payload, version) { const { data, error } = await sb.rpc('save_module_data', { cid, k: key, payload, expected: version }); if (error && /conflit/.test(error.message)) throw new Error('conflit'); err(error); return data as number; },
+    async moduleBackups(cid, key) { const { data, error } = await sb.from('module_backups').select('id,version,created_at').eq('company_id', cid).eq('module_key', key).order('created_at', { ascending: false }).limit(72); err(error); return (data || []) as ModuleBackup[]; },
+    async restoreBackup(_cid, _key, id) { const { error } = await sb.rpc('restore_module_backup', { backup_id: id }); err(error); },
     async setCompanyModule(id, key, enabled) { const { error } = await sb.from('company_modules').upsert({ company_id: id, module_key: key, enabled, updated_at: new Date().toISOString() }); err(error); },
     async deleteCompany(id) { const { error } = await sb.from('companies').delete().eq('id', id); err(error); },
     async members(cid) {
@@ -138,9 +162,9 @@ function supabaseApi(): Api {
 }
 
 /* ===================== Mode démo (navigateur uniquement) ===================== */
-interface DemoState { profiles: Profile[]; modules: Module[]; companies: Company[]; cmods: { company_id: string; module_key: string; enabled: boolean }[]; memberships: Membership2[]; invitations: Invitation[]; audit: AuditEntry[]; staff?: { email: string; created_at: string }[] }
+interface DemoState { profiles: Profile[]; modules: Module[]; companies: Company[]; cmods: { company_id: string; module_key: string; enabled: boolean }[]; memberships: Membership2[]; invitations: Invitation[]; audit: AuditEntry[]; staff?: { email: string; created_at: string }[]; mdata?: Record<string, { data: Record<string, unknown>; version: number; updated_at: string; updated_by: string }>; mback?: { id: number; k: string; data: Record<string, unknown>; version: number; created_at: string }[] }
 type Membership2 = { company_id: string; user_id: string; role: Role; status: MemberStatus; created_at: string };
-const DKEY = 'lazeone-app-demo-v1';
+const DKEY = 'lazeone-app-demo-v2';
 const days = (n: number) => new Date(Date.now() + n * 864e5).toISOString();
 function demoSeed(): DemoState {
   const P = (id: string, email: string, full_name: string, sa = false, d = -60): Profile => ({ id, email, full_name, is_super_admin: sa, created_at: days(d) });
@@ -151,7 +175,7 @@ function demoSeed(): DemoState {
     { key: 'reservations', name: 'Réservations', description: 'Agenda, réservation en ligne, rappels SMS, caisse', price_monthly: 49, sort_order: 3, is_active: true },
     { key: 'surmesure', name: 'Module sur mesure', description: 'Développé pour le métier du client (ex. suivi de chantiers)', price_monthly: 149, sort_order: 4, is_active: true },
   ];
-  const C = (id: string, name: string, city: string, sector: string, status: Company['status'], seats: number, d: number): Company => ({ id, name, siret: '', contact_email: '', city, sector, status, seats, notes: '', created_at: days(d) });
+  const C = (id: string, name: string, city: string, sector: string, status: Company['status'], seats: number, d: number): Company => ({ id, name, siret: '', contact_email: '', address: '', postal_code: '', phone: '', city, sector, status, seats, notes: '', created_at: days(d) });
   const companies = [C('c-boul', 'Boulangerie Martin', 'Asnières-sur-Seine', 'Commerce', 'active', 5, -60), C('c-btp', 'Girard BTP', 'Nanterre', 'BTP', 'active', 10, -95), C('c-cab', 'Cabinet Durand', 'Courbevoie', 'Services', 'trial', 3, -12), C('c-hotel', 'Hôtel du Parc', 'Rueil-Malmaison', 'Hôtellerie', 'suspended', 8, -150)];
   const cm = (c: string, ks: string[]) => ks.map(k => ({ company_id: c, module_key: k, enabled: true }));
   const M = (c: string, u: string, role: Role, status: MemberStatus = 'active', d = -30): Membership2 => ({ company_id: c, user_id: u, role, status, created_at: days(d) });
@@ -172,6 +196,7 @@ function demoApi(): Api {
   const isSA = () => !!meP()?.is_super_admin;
   const isAdmin = (cid: string) => isSA() || S.memberships.some(m => m.company_id === cid && m.user_id === me() && m.role === 'admin' && m.status === 'active');
   const deny = () => { throw new Error('Accès refusé'); };
+  const canUse = (cid: string, key: string) => S.memberships.some(m => m.company_id === cid && m.user_id === me() && m.status === 'active') && S.companies.find(c => c.id === cid)?.status !== 'suspended' && S.cmods.some(x => x.company_id === cid && x.module_key === key && x.enabled);
   const log = (cid: string, action: string, detail: string) => { S.audit.unshift({ id: Date.now(), company_id: cid, actor: me(), action, detail, created_at: new Date().toISOString() }); };
   const listeners = new Set<(e: string) => void>();
   const wait = () => new Promise(r => setTimeout(r, 120));
@@ -201,6 +226,20 @@ function demoApi(): Api {
     async companyModules(id) { return S.cmods.filter(x => x.company_id === id && x.enabled).map(x => x.module_key); },
     async createCompany(n) { if (!isSA()) deny(); const { modules, admin_email, ...c } = n; const id = 'c-' + Math.random().toString(36).slice(2, 8); S.companies.push({ ...c, id, created_at: new Date().toISOString() }); modules.forEach(k => S.cmods.push({ company_id: id, module_key: k, enabled: true })); save(); if (admin_email) await api.invite(id, admin_email, 'admin'); return { id, emailSent: false }; },
     async updateCompany(id, patch) { if (!isSA()) deny(); Object.assign(S.companies.find(c => c.id === id)!, patch); save(); },
+    async moduleLoad(cid, key) {
+      await wait(); if (!canUse(cid, key)) deny(); const d = (S.mdata || {})[cid + '|' + key];
+      return d ? { data: d.data, version: d.version, updated_at: d.updated_at, updated_by: S.profiles.find(p => p.id === d.updated_by)?.full_name || null } : { data: null, version: 0, updated_at: null, updated_by: null };
+    },
+    async moduleSave(cid, key, data, version) {
+      if (!canUse(cid, key)) deny(); S.mdata = S.mdata || {}; S.mback = S.mback || []; const k = cid + '|' + key; const cur = S.mdata[k];
+      if ((cur?.version || 0) !== version) throw new Error('conflit');
+      if (cur) { const last = S.mback.filter(b => b.k === k)[0]; if (!last || Date.now() - Date.parse(last.created_at) > 3600e3) S.mback.unshift({ id: Date.now(), k, data: cur.data, version: cur.version, created_at: new Date().toISOString() }); }
+      S.mdata[k] = { data: data as Record<string, unknown>, version: version + 1, updated_at: new Date().toISOString(), updated_by: me() };
+      try { save(); } catch { throw new Error('Espace de stockage du navigateur plein (démonstration)'); }
+      return version + 1;
+    },
+    async moduleBackups(cid, key) { return (S.mback || []).filter(b => b.k === cid + '|' + key).map(b => ({ id: b.id, version: b.version, created_at: b.created_at })); },
+    async restoreBackup(cid, key, id) { const b = (S.mback || []).find(x => x.id === id); if (!b || !isAdmin(cid)) deny(); const cur = (S.mdata || {})[cid + '|' + key]; await api.moduleSave(cid, key, b!.data, cur?.version || 0); log(cid, 'sauvegarde restaurée', key); save(); },
     async setCompanyModule(id, key, enabled) { if (!isSA()) deny(); const x = S.cmods.find(c => c.company_id === id && c.module_key === key); if (x) x.enabled = enabled; else S.cmods.push({ company_id: id, module_key: key, enabled }); save(); },
     async deleteCompany(id) { if (!isSA()) deny(); S.companies = S.companies.filter(c => c.id !== id); S.cmods = S.cmods.filter(c => c.company_id !== id); S.memberships = S.memberships.filter(c => c.company_id !== id); S.invitations = S.invitations.filter(c => c.company_id !== id); save(); },
     async members(cid) { await wait(); return S.memberships.filter(m => m.company_id === cid).map(m => { const p = S.profiles.find(x => x.id === m.user_id); return { ...m, email: p?.email || '—', full_name: p?.full_name || '' }; }); },
